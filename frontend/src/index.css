@@ -1,6 +1,5 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@config "../tailwind.config.js";
 
 /* Semantic foundation shared by incremental page replacements. */
 :root {
@@ -71,6 +70,7 @@ button { touch-action: manipulation; background: transparent; border: 0; }
 button:disabled { opacity: .55; cursor: not-allowed; }
 [aria-busy="true"] { cursor: progress; }
 :focus-visible { outline: 3px solid var(--accent-primary); outline-offset: 3px; }
+.file-control:focus-within { outline: 3px solid var(--accent-primary); outline-offset: 3px; }
 input, textarea, select { color: var(--text-primary); accent-color: var(--accent-primary); min-height: 44px; }
 textarea { max-width: 100%; }
 ::placeholder { color: var(--text-muted); opacity: 1; }
@@ -91,6 +91,7 @@ textarea { max-width: 100%; }
 .skip-link:focus { transform: none; }
 .surface, .surface-elevated, .glass-panel, .card-gradient-border { background: var(--bg-surface); border: 1px solid var(--border-primary); }
 .glass { background: var(--bg-surface); }
+.card-gradient-border { border-radius: var(--radius-control); }
 .card-gradient-border:hover { border-color: var(--accent-primary); }
 .text-gradient { color: var(--accent-primary); }
 .nebula-bg, .nebula-blob { display: none; }
