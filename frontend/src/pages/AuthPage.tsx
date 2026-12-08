@@ -1,155 +1,153 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 
 interface AuthPageProps {
   onLoginSuccess: () => void;
+  onReturnToPractice: () => void;
 }
 
-export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess }) => {
+export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess, onReturnToPractice }) => {
   const [isLogin, setIsLogin] = useState(true);
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  const continueButton = useRef<HTMLButtonElement>(null);
   const { login } = useAuth();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    heading.current?.focus();
+  }, [isLogin]);
+
+  useEffect(() => {
+    if (signedIn) continueButton.current?.focus();
+    else if (error || success) feedback.current?.focus();
+  }, [error, success, signedIn]);
+
+  useEffect(() => () => request.current?.abort(), []);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
     setError('');
+    setSuccess('');
     setLoading(true);
-    const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
-    const body = isLogin
-      ? new URLSearchParams({ username, password })
-      : JSON.stringify({ email: username, password });
-
-    const headers: Record<string, string> = {};
-    if (!isLogin) {
-        headers['Content-Type'] = 'application/json';
-    } else {
-        headers['Content-Type'] = 'application/x-www-form-urlencoded';
-    }
-
     try {
-      const response = await fetch(`http://localhost:8000${endpoint}`, {
+      const response = await fetch(`http://localhost:8000/api/auth/${isLogin ? 'login' : 'register'}`, {
         method: 'POST',
-        headers,
-        body,
+        signal: controller.signal,
+        headers: { 'Content-Type': isLogin ? 'application/x-www-form-urlencoded' : 'application/json' },
+        body: isLogin
+          ? new URLSearchParams({ username: email.trim(), password })
+          : JSON.stringify({ email: email.trim(), password }),
       });
-
+      if (controller.signal.aborted) return;
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.detail || 'Authentication failed');
+        setError(isLogin && response.status === 401
+          ? 'Email or password not recognized. Check your details and try again.'
+          : !isLogin && response.status === 400
+            ? 'This email is already registered. Sign in instead, or use another email.'
+            : 'Account service unavailable. Please try again, or continue practicing as a guest.');
+        return;
       }
-
-      const data = await response.json();
+      const data: unknown = await response.json();
+      if (controller.signal.aborted) return;
+      if (!data || typeof data !== 'object' || !('access_token' in data)
+        || typeof data.access_token !== 'string' || !data.access_token.trim()) {
+        throw new Error('Invalid account response');
+      }
       if (isLogin) {
-          login(data.access_token);
-          onLoginSuccess();
+        login(data.access_token);
+        setSignedIn(true);
+        setSuccess('Signed in. Future Practice Interviews can be saved to your account.');
       } else {
-          setIsLogin(true);
-          setError('Registration successful. Please login.');
+        setIsLogin(true);
+        setSuccess('Account created. Sign in to save future Practice Interviews.');
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch {
+      if (!controller.signal.aborted) {
+        setError('Unable to complete your request. Please try again, or continue practicing as a guest.');
+      }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setPassword('');
+        setLoading(false);
+        request.current = null;
+      }
     }
   };
 
-  return (
-    <div className="flex items-center justify-center min-h-[calc(100dvh-3.5rem)] px-4">
-      <div className="surface-elevated w-full max-w-sm rounded-2xl p-6 sm:p-8 animate-fade-in-up">
-        <div className="text-center mb-6 animate-fade-in-up delay-1">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
-            {isLogin ? 'Welcome back' : 'Create account'}
-          </h2>
-          <p className="mt-1.5 text-[13px]" style={{ color: 'var(--text-secondary)' }}>
-            {isLogin ? 'Sign in to continue' : 'Get started with AI interview prep'}
-          </p>
-        </div>
+  const switchForm = () => {
+    setIsLogin(!isLogin);
+    setPassword('');
+    setError('');
+    setSuccess('');
+  };
 
-        {error && (
-          <div
-            className="mb-5 px-3.5 py-2.5 rounded-xl text-[13px] font-medium animate-fade-in"
-            style={{
-              backgroundColor: error.includes('successful') ? 'var(--success-surface)' : 'var(--danger-surface)',
-              color: error.includes('successful') ? 'var(--success)' : 'var(--danger)',
-            }}
-            role="alert"
-          >
-            {error}
+  return (
+    <section className="mx-auto w-full max-w-md px-4 py-8 sm:py-12" aria-labelledby="account-heading">
+      <div className="surface-elevated rounded-xl p-6 sm:p-8">
+        <h1 id="account-heading" ref={heading} tabIndex={-1} className="text-2xl font-semibold">
+          {signedIn ? 'You’re signed in' : isLogin ? 'Sign in' : 'Create account'}
+        </h1>
+        <p className="mt-3 text-sm" style={{ color: 'var(--text-secondary)' }}>
+          Accounts save future practice history. Guest Practice Interviews are not added to an account later.
+          You can practice without an account.
+        </p>
+
+        <div role="status" aria-atomic="true" aria-hidden={!loading} className="mt-4 text-sm">
+          {loading && (isLogin ? 'Signing in…' : 'Creating account…')}
+        </div>
+        {(error || success) && (
+          <div ref={feedback} tabIndex={-1} role={error ? 'alert' : 'status'}
+            className="my-4 rounded-lg p-3 text-sm"
+            style={{ backgroundColor: error ? 'var(--danger-surface)' : 'var(--success-surface)',
+              color: error ? 'var(--danger)' : 'var(--success)' }}>
+            {error || success}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="animate-fade-in-up delay-2">
-            <label htmlFor="auth-username" className="block text-[12px] font-semibold mb-1.5 tracking-wide" style={{ color: 'var(--text-muted)' }}>
-              EMAIL
-            </label>
-            <input
-              id="auth-username"
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="you@example.com"
-              autoComplete="username"
-              className="w-full px-3.5 py-2.5 rounded-xl outline-none transition-all text-[14px]"
-              style={{ backgroundColor: 'var(--bg-secondary)', border: '1.5px solid var(--border-primary)', color: 'var(--text-primary)' }}
-              onFocus={(e) => { e.currentTarget.style.borderColor = 'var(--accent-primary)'; e.currentTarget.style.boxShadow = '0 0 0 3px var(--accent-glow)'; }}
-              onBlur={(e) => { e.currentTarget.style.borderColor = 'var(--border-primary)'; e.currentTarget.style.boxShadow = 'none'; }}
-              required
-            />
-          </div>
-
-          <div className="animate-fade-in-up delay-3">
-            <label htmlFor="auth-password" className="block text-[12px] font-semibold mb-1.5 tracking-wide" style={{ color: 'var(--text-muted)' }}>
-              PASSWORD
-            </label>
-            <input
-              id="auth-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              autoComplete={isLogin ? 'current-password' : 'new-password'}
-              className="w-full px-3.5 py-2.5 rounded-xl outline-none transition-all text-[14px]"
-              style={{ backgroundColor: 'var(--bg-secondary)', border: '1.5px solid var(--border-primary)', color: 'var(--text-primary)' }}
-              onFocus={(e) => { e.currentTarget.style.borderColor = 'var(--accent-primary)'; e.currentTarget.style.boxShadow = '0 0 0 3px var(--accent-glow)'; }}
-              onBlur={(e) => { e.currentTarget.style.borderColor = 'var(--border-primary)'; e.currentTarget.style.boxShadow = 'none'; }}
-              required
-            />
-          </div>
-
-          <div className="animate-fade-in-up delay-4 pt-1">
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-primary w-full py-3 text-[14px] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading && (
-                <div className="w-4 h-4 rounded-full animate-spin" style={{ border: '2px solid rgba(255,255,255,0.3)', borderTopColor: 'white' }} aria-hidden="true" />
-              )}
-              {isLogin ? 'Sign in' : 'Create account'}
+        {signedIn ? (
+          <button ref={continueButton} className="btn-primary mt-4 w-full" onClick={onLoginSuccess}>
+            Continue to Practice
+          </button>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4" aria-label={isLogin ? 'Sign in' : 'Create account'} aria-busy={loading}>
+            <div>
+              <label htmlFor="auth-email" className="block mb-2 text-sm font-semibold">Email</label>
+              <input id="auth-email" name="email" type="email" autoComplete="username" required
+                value={email} onChange={event => setEmail(event.target.value)} readOnly={loading}
+                className="w-full rounded-lg px-3 py-3"
+                style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-primary)' }} />
+            </div>
+            <div>
+              <label htmlFor="auth-password" className="block mb-2 text-sm font-semibold">Password</label>
+              <input id="auth-password" name="password" type="password" required
+                autoComplete={isLogin ? 'current-password' : 'new-password'}
+                value={password} onChange={event => setPassword(event.target.value)} readOnly={loading}
+                className="w-full rounded-lg px-3 py-3"
+                style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-primary)' }} />
+            </div>
+            <button type="submit" disabled={loading} className="btn-primary w-full">
+              {loading ? (isLogin ? 'Signing in…' : 'Creating account…') : (isLogin ? 'Sign in' : 'Create account')}
             </button>
-          </div>
-
-          <div className="text-center animate-fade-in-up delay-5">
-            <button
-              type="button"
-              onClick={() => setIsLogin(!isLogin)}
-              className="text-[13px] font-medium transition-colors cursor-pointer min-h-[44px] inline-flex items-center"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              {isLogin ? (
-                <>No account? <span className="ml-1 font-semibold" style={{ color: 'var(--accent-primary)' }}>Sign up</span></>
-              ) : (
-                <>Have an account? <span className="ml-1 font-semibold" style={{ color: 'var(--accent-primary)' }}>Sign in</span></>
-              )}
+            <button type="button" disabled={loading} onClick={switchForm} className="btn-secondary w-full">
+              {isLogin ? 'No account? Sign up' : 'Have an account? Sign in'}
             </button>
-          </div>
-        </form>
+          </form>
+        )}
+        {!signedIn && <button type="button" onClick={onReturnToPractice} className="btn-secondary mt-4 w-full">
+          Continue as guest
+        </button>}
       </div>
-    </div>
+    </section>
   );
 };
 

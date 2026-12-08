@@ -63,7 +63,7 @@ function MainApp() {
         {page === 'mic-check' && <MicCheckPage roleId={roleId} selectedVoice={selectedVoice} onStartInterview={() => setPage('interview')} onBack={() => navigateTo('home')} />}
         {page === 'interview' && <InterviewPage roleId={roleId} difficulty={difficulty} jobDescription={jobDescription} selectedVoice={selectedVoice} onScorecard={data => { setScorecard(data); setPage('scorecard'); }} />}
         {page === 'scorecard' && <ScorecardPage scorecard={scorecard} onRestart={() => navigateTo('home')} />}
-        {page === 'auth' && <AuthPage onLoginSuccess={() => navigateTo('home')} />}
+        {page === 'auth' && <AuthPage onLoginSuccess={() => navigateTo('home')} onReturnToPractice={() => navigateTo('home')} />}
         {page === 'dashboard' && (isAuthenticated
           ? <DashboardPage onLoginPrompt={() => navigateTo('auth')} onGoToHome={() => navigateTo('home')} />
           : <section className="workspace-intro">

@@ -89,3 +89,24 @@ feedback, account and Progress behavior remain with their dedicated tickets.
 `App.tsx` owns the single `navigateTo` seam. Recovery #9 should attach its active
 practice confirmation and resource lifecycle there, including account actions.
 No new router or backend lifecycle changes were introduced by the shell.
+
+## Account checks (#11)
+
+`account.spec.ts` uses the real forms and synthetic HTTP responses to check native
+validation, login form encoding, registration JSON, independent pending/success/error
+feedback, duplicate prevention, failure retry, form switching and request cancellation.
+Registration retains the existing explicit sign-in step; it does not silently sign in.
+Failures retain email but clear passwords and never render service-provided details.
+The suite also checks guest live completion without account requests/prompts, sign-out,
+keyboard focus, axe and 320/768/1024/1440px light/dark reduced-motion layouts.
+
+Run on an isolated account-slice port with:
+
+```sh
+PLAYWRIGHT_PORT=3111 npm test -- tests/account.spec.ts --workers=2
+```
+
+Account success remains visible until the Candidate continues to Practice or uses
+workspace navigation. Setup persistence and active-navigation confirmation belong to
+their shared App owners; these tests do not claim the pre-existing lifecycle or
+backend authentication implementation has been redesigned.
