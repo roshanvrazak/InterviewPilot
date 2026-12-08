@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { HomePage } from './pages/HomePage';
+import { HomePage, SetupDraft } from './pages/HomePage';
 import { InterviewPage } from './pages/InterviewPage';
 import { MicCheckPage } from './pages/MicCheckPage';
 import { ScorecardPage } from './pages/ScorecardPage';
@@ -12,10 +12,8 @@ export type WorkspacePage = 'home' | 'interview' | 'mic-check' | 'scorecard' | '
 
 function MainApp() {
   const [page, setPage] = useState<WorkspacePage>('home');
-  const [roleId, setRoleId] = useState('');
-  const [difficulty, setDifficulty] = useState('Medium');
-  const [jobDescription, setJobDescription] = useState('');
-  const [selectedVoice, setSelectedVoice] = useState('Kore');
+  const [draft, setDraft] = useState<SetupDraft>({ roleId: '', difficulty: 'Medium', jobDescription: '', selectedVoice: 'Kore', uploadStatus: '' });
+  const { roleId, difficulty, jobDescription, selectedVoice } = draft;
   const [scorecard, setScorecard] = useState<any>(null);
   const { isAuthenticated, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -53,15 +51,13 @@ function MainApp() {
         {page === 'home' && <>
           <section className="workspace-intro">
             <h1>Practice</h1>
-            <p>Prepare for your next interview. Choose your settings and a role to continue.</p>
-            {!isAuthenticated && <p className="history-note">Practice as a guest. Saved history requires sign-in.</p>}
+            <p>Prepare for your next interview. Choose a role, then adjust your settings.</p>
+            {!isAuthenticated && <p className="history-note">Practice as a guest. Saved history requires sign-in. Guest interviews are not added to an account later.</p>}
           </section>
-          <HomePage onSelectRole={(id, diff, jd) => {
-            setRoleId(id); setDifficulty(diff); setJobDescription(jd); setPage('mic-check');
-          }} selectedVoice={selectedVoice} setSelectedVoice={setSelectedVoice} />
+          <HomePage draft={draft} onChange={change => setDraft(previous => ({ ...previous, ...change }))} onContinue={() => setPage('mic-check')} />
         </>}
-        {page === 'mic-check' && <MicCheckPage roleId={roleId} selectedVoice={selectedVoice} onStartInterview={() => setPage('interview')} onBack={() => navigateTo('home')} />}
-        {page === 'interview' && <InterviewPage roleId={roleId} difficulty={difficulty} jobDescription={jobDescription} selectedVoice={selectedVoice} onScorecard={data => { setScorecard(data); setPage('scorecard'); }} />}
+        {page === 'mic-check' && <MicCheckPage roleId={roleId} difficulty={difficulty} jobDescription={jobDescription} selectedVoice={selectedVoice} onStartInterview={() => setPage('interview')} onBack={() => navigateTo('home')} />}
+        {page === 'interview' && <InterviewPage roleId={roleId} difficulty={difficulty} jobDescription={jobDescription} selectedVoice={selectedVoice} onBack={() => navigateTo('home')} onScorecard={data => { setScorecard(data); setPage('scorecard'); }} />}
         {page === 'scorecard' && <ScorecardPage scorecard={scorecard} onRestart={() => navigateTo('home')} />}
         {page === 'auth' && <AuthPage onLoginSuccess={() => navigateTo('home')} />}
         {page === 'dashboard' && (isAuthenticated

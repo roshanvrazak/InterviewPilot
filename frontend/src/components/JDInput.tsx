@@ -1,91 +1,70 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 interface JDInputProps {
+  value: string;
+  status: string;
   onJDChange: (jd: string) => void;
+  onStatusChange: (status: string) => void;
 }
 
-export const JDInput: React.FC<JDInputProps> = ({ onJDChange }) => {
-  const [pastedJD, setPastedJD] = useState('');
+export const JDInput: React.FC<JDInputProps> = ({ value, status, onJDChange, onStatusChange }) => {
   const [loading, setLoading] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const revision = useRef(0);
+  useEffect(() => () => { revision.current++; request.current?.abort(); }, []);
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const cancel = () => {
+    revision.current++;
+    request.current?.abort();
+    request.current = null;
+    setLoading(false);
+  };
+  const upload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
-
+    cancel();
+    if (!/\.(pdf|docx)$/i.test(file.name)) {
+      onStatusChange('Choose a PDF or DOCX file, or paste the job description below.');
+      return;
+    }
+    const controller = new AbortController();
+    request.current = controller;
+    const current = revision.current;
     setLoading(true);
-    const formData = new FormData();
-    formData.append('file', file);
-
+    onStatusChange(`Reading ${file.name}… You can still paste text instead.`);
+    const form = new FormData();
+    form.append('file', file);
     try {
-      const response = await fetch('http://localhost:8000/api/parse-jd', {
-        method: 'POST',
-        body: formData,
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api/parse-jd`, {
+        method: 'POST', body: form, signal: controller.signal,
       });
+      if (!response.ok) throw new Error('Upload failed');
       const data = await response.json();
-      setPastedJD(data.text);
+      if (typeof data.text !== 'string' || !data.text.trim()) throw new Error('No text');
+      if (current !== revision.current) return;
       onJDChange(data.text);
-    } catch (error) {
-      console.error('Error parsing file:', error);
-      alert('Failed to parse file. Please paste the JD manually.');
+      onStatusChange(`Loaded ${file.name}. Review or edit the text below.`);
+    } catch {
+      if (current === revision.current) onStatusChange('Could not read this file. Try another PDF or DOCX, or paste the text below. Your choices are unchanged.');
     } finally {
-      setLoading(false);
+      if (current === revision.current) { setLoading(false); request.current = null; }
     }
   };
 
   return (
-    <div className="surface-elevated rounded-2xl p-5">
-      <div className="flex items-center gap-2 mb-3">
-        <label htmlFor="job-description" className="text-[13px] font-semibold tracking-wide" style={{ color: 'var(--text-muted)' }}>
-          JOB DESCRIPTION
-        </label>
-        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)' }}>
-          Optional
-        </span>
-      </div>
-
-      <textarea
-        id="job-description"
-        className="w-full h-28 p-3.5 rounded-xl text-[14px] outline-none transition-all duration-200 mb-3 resize-none"
-        style={{
-          backgroundColor: 'var(--bg-secondary)',
-          border: '1.5px solid var(--border-primary)',
-          color: 'var(--text-primary)',
-        }}
-        onFocus={(e) => {
-          e.currentTarget.style.borderColor = 'var(--accent-primary)';
-          e.currentTarget.style.boxShadow = '0 0 0 3px var(--accent-glow)';
-        }}
-        onBlur={(e) => {
-          e.currentTarget.style.borderColor = 'var(--border-primary)';
-          e.currentTarget.style.boxShadow = 'none';
-        }}
-        placeholder="Paste the job description here for tailored questions..."
-        value={pastedJD}
-        onChange={(e) => { setPastedJD(e.target.value); onJDChange(e.target.value); }}
-      />
-
-      <div
-        className="flex flex-wrap gap-3 items-center justify-between p-3 rounded-xl"
-        style={{ backgroundColor: 'var(--bg-secondary)', border: '1.5px dashed var(--border-primary)' }}
-      >
-        <span className="text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
-          Or upload a PDF / DOCX
-        </span>
-        <label
-          className="file-control text-[12px] font-semibold px-3.5 py-1.5 rounded-lg cursor-pointer transition-all"
-          style={{ backgroundColor: 'var(--accent-surface)', color: 'var(--accent-primary)' }}
-        >
-          Choose File
-          <input type="file" accept=".pdf,.docx" onChange={handleFileUpload} disabled={loading} className="sr-only" />
-        </label>
-      </div>
-
-      {loading && (
-        <div className="flex items-center gap-2 text-[12px] mt-2.5 animate-fade-in" style={{ color: 'var(--accent-primary)' }}>
-          <div className="w-3 h-3 rounded-full animate-spin" style={{ border: '2px solid var(--accent-surface)', borderTopColor: 'var(--accent-primary)' }} />
-          Parsing file...
-        </div>
-      )}
+    <div className="surface-elevated rounded-xl p-5">
+      <label htmlFor="job-description" className="block font-semibold mb-2">JOB DESCRIPTION</label>
+      <p id="jd-help" className="text-sm mb-3">Optional. Paste text or upload a PDF / DOCX. You can practice without one.</p>
+      <textarea id="job-description" aria-describedby="jd-help jd-status" className="w-full h-28 p-3 rounded-xl mb-3"
+        style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-primary)', color: 'var(--text-primary)' }}
+        placeholder="Paste the job description here for tailored questions..." value={value}
+        onChange={event => { cancel(); onStatusChange(''); onJDChange(event.target.value); }} />
+      <label className="file-control btn-secondary inline-flex">
+        Choose File
+        <input type="file" accept=".pdf,.docx" onChange={upload} className="sr-only" />
+      </label>
+      <p id="jd-status" role="status" aria-busy={loading} className="text-sm mt-3">{status}</p>
     </div>
   );
 };

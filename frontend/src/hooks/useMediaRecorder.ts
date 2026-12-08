@@ -23,7 +23,7 @@ export function useMediaRecorder() {
   }, []);
 
   const stop = useCallback(() => {
-    mediaRecorderRef.current?.stop();
+    if (mediaRecorderRef.current?.state !== 'inactive') mediaRecorderRef.current?.stop();
   }, []);
 
   return { start, stop, audioBlob };

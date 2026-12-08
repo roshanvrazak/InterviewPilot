@@ -9,6 +9,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/');
+    await page.getByRole('button', { name: /Software Engineer/ }).click();
     await page.getByRole('button', { name: 'Hard', exact: true }).click();
     if (colorScheme === 'light') {
       await page.getByLabel('Choose File').setInputFiles({
@@ -17,11 +18,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(page.getByLabel('JOB DESCRIPTION', { exact: true })).toHaveValue('Build accessible web applications.');
     }
     await page.getByLabel('JOB DESCRIPTION', { exact: true }).fill('Build dependable frontend applications.');
-    await page.getByRole('button', { name: /Software Engineer/ }).click();
+    await page.getByRole('button', { name: 'Check microphone', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Mic check' })).toBeVisible();
     await expect(page.getByText('Microphone detected', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Start Interview', exact: true }).click();
-    await page.getByRole('button', { name: 'Start practice', exact: true }).click();
+    await page.getByRole('button', { name: 'Start interview', exact: true }).click();
     await expect.poll(() => service.messages.some(message => typeof message === 'string' && JSON.parse(message).type === 'start')).toBe(true);
     const start = service.messages.find(message => typeof message === 'string' && JSON.parse(message).type === 'start') as string;
     expect(JSON.parse(start)).toMatchObject({
