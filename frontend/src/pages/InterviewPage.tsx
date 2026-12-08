@@ -33,7 +33,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
   const [segments, setSegments] = useState<{start: number, end: number}[]>([]);
   const interviewStartTimeRef = useRef<number>(0);
   const currentSegmentRef = useRef<{start: number} | null>(null);
-  const scorecardRef = useRef<any>(null);
+  const [receivedScorecard, setReceivedScorecard] = useState<any>(null);
   const [hasReportedScorecard, setHasReportedScorecard] = useState(false);
   
   // Track window size for responsive visualizer
@@ -44,9 +44,8 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
   }, []);
 
   const visualizerSize = useMemo(() => {
-    if (windowWidth < 640) return 280;
-    if (windowWidth < 1024) return 340;
-    return 400;
+    if (windowWidth < 640) return 120;
+    return 144;
   }, [windowWidth]);
 
   const onAudio = useCallback((data: ArrayBuffer) => { playChunk(data); }, [playChunk]);
@@ -74,16 +73,16 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
     } else if (msg.type === 'session_id') {
       setStatus('active');
     } else if (msg.type === 'scorecard') {
-      scorecardRef.current = msg.data;
+      setReceivedScorecard(msg.data);
     }
   }, [setStatus]);
 
   useEffect(() => {
-    if (audioBlob && scorecardRef.current && !hasReportedScorecard) {
+    if (audioBlob && receivedScorecard && !hasReportedScorecard) {
       setHasReportedScorecard(true);
-      onScorecard({ ...scorecardRef.current, audioBlob, segments });
+      onScorecard({ ...receivedScorecard, audioBlob, segments });
     }
-  }, [audioBlob, segments, onScorecard, hasReportedScorecard]);
+  }, [audioBlob, segments, receivedScorecard, onScorecard, hasReportedScorecard]);
 
   const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/interview';
   const { connect, send, connected, disconnect } = useWebSocket(onAudio, onJson);
@@ -171,19 +170,19 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
         <div className="relative z-10 text-center max-w-2xl animate-fade-in">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-surface)] border border-[var(--accent-glow)] mb-6 animate-fade-in-up delay-1">
             <Layout size={14} className="text-[var(--accent-primary)]" />
-            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--accent-primary)]">Spatial Stage</span>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--accent-primary)]">Practice Interview</span>
           </div>
-          <h1 className="text-4xl sm:text-6xl font-bold tracking-tight mb-6 animate-fade-in-up delay-2">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-6 animate-fade-in-up delay-2">
             Ready to <span className="text-gradient">Begin?</span>
           </h1>
           <p className="text-[var(--text-secondary)] text-lg mb-10 animate-fade-in-up delay-3 max-w-md mx-auto">
-            Step into an immersive, voice-first interview experience. Position yourself comfortably and ensure your microphone is clear.
+            Your microphone is ready. Start when you are comfortable speaking with the AI interviewer.
           </p>
           <button 
             onClick={handleStart} 
-            className="btn-primary flex items-center gap-3 px-10 py-4 text-base shadow-xl shadow-orange-500/20 animate-fade-in-up delay-4 cursor-pointer"
+            className="btn-primary mx-auto animate-fade-in-up delay-4"
           >
-            Enter Studio
+            Start practice
           </button>
         </div>
       </div>
@@ -191,7 +190,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
   }
 
   return (
-    <div className="relative min-h-[calc(100dvh-56px)] bg-black overflow-hidden flex flex-col">
+    <div className="relative min-h-[calc(100dvh-120px)] flex flex-col" style={{ background: 'var(--bg-primary)' }}>
       {/* Immersive Background */}
       <div className="nebula-bg" />
       <div className="nebula-blob nebula-blob-1" />
@@ -201,9 +200,9 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
       {/* Header */}
       <header className="relative z-20 flex items-center justify-between px-6 py-4">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 backdrop-blur-md">
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg surface">
             <div className={`w-1.5 h-1.5 rounded-full ${status === 'active' ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}`} />
-            <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">
+            <span className="text-[12px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
               {status === 'connecting' ? 'Establishing Connection' : 'Live Session'}
             </span>
           </div>
@@ -211,7 +210,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
 
         <button 
           onClick={() => setIsDrawerOpen(true)}
-          className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-zinc-400 hover:text-white hover:bg-white/10 transition-all cursor-pointer backdrop-blur-md"
+          className="btn-secondary"
           aria-label="Open transcript"
         >
           <MessageSquare size={20} />
@@ -219,13 +218,8 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
       </header>
 
       {/* Center Stage: The Aura */}
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center p-4">
+      <section aria-label="Practice Interview" className="relative z-10 flex-1 flex flex-col items-center justify-center p-4">
         <div className="relative">
-          {/* Subtle ring around the visualizer */}
-          <div 
-            className="absolute inset-0 rounded-full border border-white/5 animate-nebula" 
-            style={{ width: visualizerSize + 80, height: visualizerSize + 80, left: -40, top: -40 }} 
-          />
           <AudioVisualizer 
             analyser={getActiveAnalyser()} 
             state={getGlobalState()} 
@@ -236,10 +230,10 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
         
         {/* Role Hint */}
         <div className="mt-12 text-center animate-fade-in delay-5">
-          <h2 className="text-zinc-500 text-[11px] font-bold uppercase tracking-[0.2em] mb-1">Current Interview</h2>
-          <p className="text-white text-lg font-medium">{roleId.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</p>
+          <h1 className="text-xl font-bold mb-2">Practice Interview</h1>
+          <p className="text-lg font-medium">{roleId.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</p>
         </div>
-      </main>
+      </section>
 
       {/* Floating Control Dock */}
       <ControlDock 

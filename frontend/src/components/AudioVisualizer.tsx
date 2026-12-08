@@ -34,6 +34,7 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d', { alpha: true })!;
     const dataArray = analyser ? new Uint8Array(analyser.frequencyBinCount) : new Uint8Array(0);
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
     let animationFrameId: number;
     const startTime = Date.now();
@@ -58,15 +59,14 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
 
       switch (state) {
         case 'Thinking':
-          const hue = (elapsed * 60) % 360;
           return {
-            primary: `hsla(${hue}, 80%, 60%, 1)`,
-            glow: `hsla(${hue}, 80%, 60%, 0.3)`,
+            primary: isDark ? '#83d5c5' : '#146b60',
+            glow: 'transparent',
           };
         case 'Speaking':
           return {
-            primary: isDark ? '#FF6B2C' : '#FF5701',
-            glow: isDark ? 'rgba(255, 107, 44, 0.45)' : 'rgba(255, 87, 1, 0.35)',
+            primary: isDark ? '#83d5c5' : '#146b60',
+            glow: 'transparent',
           };
         case 'Listening':
           return {
@@ -80,18 +80,18 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
           };
         default:
           return {
-            primary: isDark ? '#FF6B2C' : '#FF5701',
-            glow: isDark ? 'rgba(255, 107, 44, 0.2)' : 'rgba(255, 87, 1, 0.15)',
+            primary: isDark ? '#83d5c5' : '#146b60',
+            glow: 'transparent',
           };
       }
     };
 
     const draw = () => {
-      animationFrameId = requestAnimationFrame(draw);
+      if (!reducedMotion.matches) animationFrameId = requestAnimationFrame(draw);
       const now = Date.now();
-      const elapsed = (now - startTime) / 1000;
+      const elapsed = reducedMotion.matches ? 0 : (now - startTime) / 1000;
 
-      if (analyser) {
+      if (analyser && !reducedMotion.matches) {
         analyser.getByteFrequencyData(dataArray);
       }
 
@@ -104,7 +104,7 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
         globalAlpha = 0.4 + 0.3 * Math.sin(elapsed * 4);
       }
 
-      const hasData = analyser && dataArray.length > 0 && dataArray.some((v) => v > 5);
+      const hasData = !reducedMotion.matches && analyser && dataArray.length > 0 && dataArray.some((v) => v > 5);
 
       if (hasData) {
         // --- Layered Aura Effects ---
@@ -185,9 +185,12 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
     };
 
     draw();
+    const redraw = () => { cancelAnimationFrame(animationFrameId); draw(); };
+    reducedMotion.addEventListener('change', redraw);
 
     return () => {
       cancelAnimationFrame(animationFrameId);
+      reducedMotion.removeEventListener('change', redraw);
     };
   }, [analyser, color, state, isInterrupted, size, theme]);
 
@@ -197,6 +200,7 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
       width={size} 
       height={size} 
       className="rounded-full transition-opacity duration-700"
+      aria-hidden="true"
     />
   );
 };

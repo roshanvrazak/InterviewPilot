@@ -3,8 +3,13 @@ import { test as base, expect, type Page, type WebSocketRoute } from '@playwrigh
 export async function mockServices(page: Page) {
   const messages: Array<string | Buffer> = [];
   let socket: WebSocketRoute | undefined;
+  let endResult: unknown;
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
+    if (path === '/api/export-pdf') {
+      await route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4\n% Synthetic fixture\n' });
+      return;
+    }
     const responses: Record<string, unknown> = {
       '/api/auth/login': { access_token: 'synthetic-test-token', token_type: 'bearer' },
       '/api/auth/register': { access_token: 'synthetic-test-token', token_type: 'bearer' },
@@ -23,6 +28,9 @@ export async function mockServices(page: Page) {
       if (typeof message === 'string' && JSON.parse(message).type === 'start') {
         ws.send(JSON.stringify({ type: 'session_id', session_id: 'synthetic-session' }));
       }
+      if (typeof message === 'string' && JSON.parse(message).type === 'end' && endResult) {
+        ws.send(JSON.stringify({ type: 'scorecard', data: endResult }));
+      }
     });
   });
   return {
@@ -30,6 +38,7 @@ export async function mockServices(page: Page) {
     send: (event: unknown) => socket!.send(JSON.stringify(event)),
     audio: (pcm: Buffer) => socket!.send(pcm),
     close: () => socket!.close(),
+    feedbackOnEnd: (result: unknown) => { endResult = result; },
   };
 }
 

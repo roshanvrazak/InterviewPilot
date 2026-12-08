@@ -83,7 +83,7 @@ export const DashboardPage: React.FC<{ onLoginPrompt: () => void, onGoToHome: ()
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
             </svg>
           </div>
-          <h2 className="text-xl font-bold tracking-tight mb-2" style={{ color: 'var(--text-primary)' }}>Dashboard</h2>
+          <h2 className="text-xl font-bold tracking-tight mb-2" style={{ color: 'var(--text-primary)' }}>Progress</h2>
           <p className="mb-6 text-[13px]" style={{ color: 'var(--text-secondary)' }}>Sign in to view your interview history and analytics.</p>
           <button onClick={onLoginPrompt} className="btn-primary px-6 py-2.5 text-[14px] cursor-pointer">Sign in</button>
         </div>
@@ -94,7 +94,7 @@ export const DashboardPage: React.FC<{ onLoginPrompt: () => void, onGoToHome: ()
   return (
     <div className="max-w-4xl mx-auto p-4 sm:p-6 md:p-8 animate-fade-in-up">
       <header className="mb-8 sm:mb-12">
-        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">Dashboard</h2>
+        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">Progress</h2>
         <p className="mt-2 text-[14px] text-[var(--text-secondary)]">Track your performance and interview history in real-time.</p>
       </header>
 
