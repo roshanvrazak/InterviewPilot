@@ -72,7 +72,7 @@ function MainApp() {
         {page === 'interview' && <InterviewPage roleId={roleId} difficulty={difficulty} jobDescription={jobDescription} selectedVoice={selectedVoice} onGuardChange={setPracticeGuarded} onBack={() => navigateTo('home')} onScorecard={data => { setPendingNavigation(null); setPracticeGuarded(false); setScorecard(data); setPage('scorecard'); }} />}
         {page === 'scorecard' && <>
           {isAuthenticated && scorecard?.historySaved === false && <p role="status" className="surface p-4 mb-4">Your feedback is ready, but could not be saved to history. You can review and download it here.</p>}
-          <ScorecardPage scorecard={scorecard} onRestart={() => navigateTo('home')} />
+          <ScorecardPage scorecard={scorecard} hadJobDescription={Boolean(jobDescription.trim())} onRestart={() => navigateTo('home')} />
         </>}
         {page === 'auth' && <AuthPage onLoginSuccess={() => navigateTo('home')} onReturnToPractice={() => navigateTo('home')} />}
         {page === 'dashboard' && (isAuthenticated

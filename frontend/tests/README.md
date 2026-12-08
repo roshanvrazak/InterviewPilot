@@ -199,3 +199,41 @@ Feedback handoff carries `hadJobDescription`, `historySaved` (database persisten
 only), optional Candidate microphone `audioBlob`, and legacy unaligned `segments`.
 It waits at most one second for native recorder flush; recording is never a
 prerequisite for feedback. There is no evaluation retry or historical-detail API.
+
+## Improvement-first feedback (#10)
+
+Run: `PLAYWRIGHT_PORT=3110 npm test -- feedback.spec.ts guest-flow.spec.ts --workers=2`.
+
+Feedback follows the existing warm-neutral/teal workspace: actionable provided
+tips/gaps first, actual summary next, plain /10 scores/category feedback, then
+whole Candidate microphone recording. No inferred strengths, letter grades,
+readiness/relevance claims or category-index replay. Generated text is treated
+as text; absent/malformed optional fields are omitted or labeled unavailable.
+Numeric zero is a score; null, strings, nonfinite and out-of-range values are not.
+JD match is independently 0–100 and only displayed/exported with JD context.
+
+`ScorecardPage` accepts optional `hadJobDescription`; an explicit boolean wins
+over `scorecard.hadJobDescription === true`. Absent context means no JD claims.
+`scorecard.audioBlob` is optional transient media, not part of the PDF payload.
+Object URLs are revoked on replacement/unmount or after download; pending export
+is guarded against duplicate requests and aborted when leaving feedback.
+Native audio controls play only the Candidate microphone, not interviewer audio;
+missing/empty/unsupported/corrupt media leaves feedback and export available.
+
+Tests use real App navigation, capture/worklet/MediaRecorder and controlled
+HTTP/WS responses, with narrow native recorder-output fault injection for empty
+and corrupt blobs. They cover ordering, numeric units, optional fields, separate
+JD percentages, playback via keyboard, PDF pending/failure/repeated download,
+serialized payload, native object-URL cleanup, another guest practice, heading
+focus, axe and 320/768/1024/1440 light/dark reduced-motion screenshots.
+PDF HTTP fixtures are synthetic artifacts, not evidence of a running backend.
+The PDF generator public boundary has a separate defensive generation check:
+
+```sh
+# From backend/, with requirements installed in your Python environment:
+python -m unittest discover -s tests -p test_pdf_generator.py
+```
+
+#9 owns feedback preparation/failure, result/recording arrival races, recovery,
+App context handoff and terminal cleanup. Fixture feedback does not prove Gemini
+evaluation/finalization. No test-only routes or production shortcuts are added.
