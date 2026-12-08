@@ -160,6 +160,24 @@ test('feedback arrival clears a pending exit confirmation rather than covering t
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('a signed-in persistence failure keeps feedback and explains unsaved history without offering evaluation retry', async ({ page, service }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByLabel('Email', { exact: true }).fill('candidate@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-password');
+  await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue to Practice' }).click();
+  await start(page);
+  await expect(page.getByText('Listening — microphone on', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'End interview', exact: true }).click();
+  await page.getByRole('button', { name: 'End and prepare feedback' }).click();
+  service.send({ type: 'scorecard', data: { overall_score: 7.5, summary: 'Available despite save failure.', categories: {} }, history_saved: false });
+  await expect(page.getByText('Available despite save failure.')).toBeVisible();
+  await expect(page.getByText(/could not be saved to history/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Retry/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled();
+});
+
 test('browser exit uses native beforeunload protection while practice is active', async ({ page, service }) => {
   void service;
   await start(page);
