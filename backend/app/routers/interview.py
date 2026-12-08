@@ -362,6 +362,12 @@ async def relay_gemini_to_browser(session_id: str):
                 
     except Exception as e:
         logger.error(f"Relay error for {session_id}: {e}", exc_info=True)
+        if session_data.get("completed"):
+            # End already owns terminal delivery. A closing upstream must not
+            # close its browser or replace an available result with relay error.
+            if session_data.get("final_turn"):
+                session_data["final_turn"].set()
+            return
         websocket = session_data.get("websocket")
         if websocket:
             try:

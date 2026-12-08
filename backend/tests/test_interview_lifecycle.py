@@ -114,6 +114,18 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(session_store.get(sid))
         self.context.__aexit__.assert_awaited_once()
 
+    async def test_upstream_close_during_end_does_not_steal_finalization(self):
+        ws, task, sid = await self.start()
+        async def close_during_flush(**kwargs):
+            await self.responses.put(RuntimeError("synthetic upstream closed"))
+        self.live.send_client_content.side_effect = close_during_flush
+        ws.command(type="end")
+        result = await asyncio.wait_for(ws.output.get(), 2)
+        await asyncio.wait_for(task, 2)
+        self.assertEqual(result["type"], "scorecard")
+        interview.evaluator.generate_scorecard.assert_awaited_once()
+        self.context.__aexit__.assert_awaited_once()
+
     async def test_upstream_input_failure_is_actionable_and_releases_session(self):
         ws, task, sid = await self.start()
         self.live.send_realtime_input.side_effect = RuntimeError("synthetic upstream failure")
