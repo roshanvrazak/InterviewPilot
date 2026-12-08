@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { RoleCard } from '../components/RoleCard';
 import { JDInput } from '../components/JDInput';
+import { RecentPractice } from '../components/RecentPractice';
 
 const roles = [
   { id: 'software_engineer', name: 'Software Engineer', description: 'General technical interview focusing on coding and system design.', type: 'Mixed', icon: '01' },
@@ -32,6 +33,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onSelectRole, selectedVoice,
     <div>
       {/* Config Section */}
       <div className="max-w-4xl mx-auto px-4 sm:px-6">
+        <div className="mb-6"><RecentPractice /></div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8 animate-fade-in-up delay-3">
           {/* Difficulty */}
           <div className="surface-elevated rounded-2xl p-5">
