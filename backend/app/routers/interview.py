@@ -126,7 +126,13 @@ async def interview_ws(websocket: WebSocket):
 
                 # Force the AI to start speaking immediately
                 logger.info("Sending initial prompt to trigger AI greeting...")
-                await live_session.send(input="Hello, I am ready for my interview.")
+                await live_session.send_client_content(
+                    turns=types.Content(
+                        role="user",
+                        parts=[types.Part(text="Hello, I am ready for my interview.")],
+                    ),
+                    turn_complete=True,
+                )
 
             if not session_data:
                 logger.warning("Session data missing, closing connection")
@@ -165,7 +171,7 @@ async def interview_ws(websocket: WebSocket):
                         logger.info(f"Frontend sent 'client_turn_complete' for session: {session_id}")
                         session_data["last_turn_complete_time"] = time.time()
                         try:
-                            await session_data["live_session"].send(input={"parts": []}, end_of_turn=True)
+                            await session_data["live_session"].send_client_content(turn_complete=True)
                         except Exception as e:
                             logger.error(f"Failed to send end_of_turn to Gemini: {e}")
     

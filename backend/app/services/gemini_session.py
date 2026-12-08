@@ -10,9 +10,13 @@ class GeminiSessionManager:
         key = settings.GOOGLE_API_KEY
         masked_key = f"{key[:4]}...{key[-4:]}" if key else "MISSING"
         logger.info(f"Initializing GeminiSessionManager with API key: {masked_key}")
-        self.client = genai.Client(api_key=settings.GOOGLE_API_KEY)
-        # Use stable gemini-2.0-flash for better performance and reliability
-        self.model = "gemini-2.0-flash"
+        # SDK 3.x defaults to API v1, but the Live API is only served on v1beta
+        self.client = genai.Client(
+            api_key=settings.GOOGLE_API_KEY,
+            http_options=types.HttpOptions(api_version="v1beta"),
+        )
+        # Native-audio model is the one with bidiGenerateContent (Live API) access
+        self.model = "gemini-2.5-flash-native-audio-preview-09-2025"
 
     async def connect(self, system_prompt: str, voice_name: str = "Kore"):
         config = types.LiveConnectConfig(
