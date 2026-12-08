@@ -24,26 +24,23 @@ logger = logging.getLogger(__name__)
 async def interview_ws(websocket: WebSocket):
     await websocket.accept()
     
-    # DEBUG: Verify key at the start of every connection
-    key = settings.GOOGLE_API_KEY
-    masked_key = f"{key[:6]}...{key[-4:]}" if key else "MISSING"
-    logger.info(f"WebSocket connection established. Using API Key: {masked_key}")
     session_id = None
     session_data = None
     
     try:
         # Wait for the first message (should be "start" or "reconnect")
-        message = await websocket.receive()
+        message = await asyncio.wait_for(websocket.receive(), 15)
         if "text" in message:
             data = json.loads(message["text"])
             
             if data["type"] == "reconnect":
                 session_id = data.get("session_id")
                 session_data = session_store.get(session_id)
-                if session_data:
+                if session_data and not session_data.get("completed"):
                     logger.info(f"Session reconnected: {session_id}")
                     # Update the websocket in the relay task if necessary
                     session_data["websocket"] = websocket
+                    session_data["disconnected_at"] = None
                     # Restore transcript history
                     await websocket.send_json({
                         "type": "history", 
@@ -51,8 +48,10 @@ async def interview_ws(websocket: WebSocket):
                     })
                 else:
                     logger.info(f"Reconnect failed, session not found: {session_id}")
-                    # Session not found, start a new one
-                    data["type"] = "start"
+                    await websocket.send_json({"type": "error", "code": "session_expired",
+                                               "message": "This interview expired and cannot be resumed. Start a new practice."})
+                    await websocket.close(code=1000)
+                    return
 
             if data["type"] == "start":
                 session_id = str(uuid.uuid4())
@@ -97,7 +96,7 @@ async def interview_ws(websocket: WebSocket):
                     logger.info(f"Attempting to connect to Gemini model: {session_manager.model}")
                     genai_session = await session_manager.connect(system_prompt, voice_name=voice_name)
                     # We enter the context here but the relay task will manage it
-                    live_session = await genai_session.__aenter__()
+                    live_session = await asyncio.wait_for(genai_session.__aenter__(), 15)
                     logger.info("Successfully connected to Gemini Live session")
                 except Exception as genai_err:
                     logger.error(f"Gemini Connection Error: {genai_err}", exc_info=True)
@@ -115,6 +114,8 @@ async def interview_ws(websocket: WebSocket):
                     "websocket": websocket,
                     "relay_task": None,
                     "completed": False,
+                    "disconnected_at": None,
+                    "writes": set(),
                     "start_time": time.time()
                 }
                 session_store.save(session_id, session_data)
@@ -146,8 +147,16 @@ async def interview_ws(websocket: WebSocket):
                 except WebSocketDisconnect:
                     logger.info(f"WebSocket disconnected for session: {session_id}")
                     # Update session data to reflect missing websocket
-                    if session_data:
+                    if session_data and session_data.get("websocket") is websocket:
                         session_data["websocket"] = None
+                        session_data["disconnected_at"] = time.time()
+                    break
+
+                if message.get("type") == "websocket.disconnect":
+                    if message.get("code") == 1000 and session_data.get("websocket") is websocket:
+                        await dispose_session(session_id, session_data)
+                    break
+                if session_data.get("websocket") is not websocket or session_data["completed"]:
                     break
 
                 if "bytes" in message:
@@ -163,6 +172,7 @@ async def interview_ws(websocket: WebSocket):
                     if data["type"] == "end":
                         logger.info(f"Session ended by user: {session_id}")
                         session_data["completed"] = True
+                        await finalize_session(session_id, session_data)
                         break
                     elif data["type"] == "interrupted":
                         logger.info(f"Frontend sent 'interrupted' signal for session: {session_id}")
@@ -181,8 +191,73 @@ async def interview_ws(websocket: WebSocket):
         pass
     except Exception as e:
         logger.error(f"WebSocket error in session {session_id}: {e}", exc_info=True)
+        if session_data and not session_data.get("completed"):
+            try:
+                await websocket.send_json({"type": "error", "code": "session_failed", "message": "The interview could not continue. Start a new practice."})
+            except Exception:
+                pass
+            await dispose_session(session_id, session_data)
     finally:
-        pass
+        if session_data and session_data.get("websocket") is websocket:
+            session_data["websocket"] = None
+            session_data["disconnected_at"] = time.time()
+
+
+async def close_upstream(session_data):
+    task = session_data.get("relay_task")
+    if task and task is not asyncio.current_task() and not task.done():
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    if not session_data.get("upstream_closed"):
+        session_data["upstream_closed"] = True
+        try:
+            await asyncio.wait_for(session_data["genai_session"].__aexit__(None, None, None), 5)
+        except Exception:
+            logger.warning("Upstream close failed")
+    writes = list(session_data.get("writes", []))
+    if writes:
+        try:
+            await asyncio.wait_for(asyncio.gather(*writes, return_exceptions=True), 10)
+        except asyncio.TimeoutError:
+            logger.warning("Transcript persistence timed out")
+        session_data["writes"].clear()
+
+
+async def dispose_session(session_id, session_data):
+    await close_upstream(session_data)
+    socket = session_data.get("websocket")
+    if socket:
+        try:
+            await socket.close(code=1000)
+        except Exception:
+            pass
+    session_store.delete(session_id)
+
+
+async def finalize_session(session_id, session_data):
+    # The receive owner marks completed before any await: End can only win once.
+    try:
+        await close_upstream(session_data)
+        transcript = "\n".join(f"{row['speaker']}: {row['text']}" for row in session_data["transcript_history"])
+        scorecard = await asyncio.wait_for(evaluator.generate_scorecard(transcript, session_data.get("job_description")), 60)
+        saved = False
+        if session_data.get("db_session_id"):
+            try:
+                await asyncio.wait_for(queries.save_scorecard(session_data["db_session_id"], scorecard.get("overall_score"), scorecard), 10)
+                saved = True
+            except Exception:
+                logger.warning("Feedback available but persistence failed")
+        await session_data["websocket"].send_json({"type": "scorecard", "data": scorecard, "history_saved": saved})
+    except Exception:
+        socket = session_data.get("websocket")
+        if socket:
+            try:
+                await socket.send_json({"type": "error", "code": "evaluation_failed",
+                                        "message": "Feedback could not be prepared. This interview cannot be retried; start a new practice."})
+            except Exception:
+                pass
+    finally:
+        await dispose_session(session_id, session_data)
 
 async def relay_gemini_to_browser(session_id: str):
     session_data = session_store.get(session_id)
@@ -213,7 +288,8 @@ async def relay_gemini_to_browser(session_id: str):
                 
                 if sc:
                     if getattr(sc, 'interrupted', False):
-                        logger.info(f"Gemini Server reported: INTERRUPTED")
+                        if websocket:
+                            await websocket.send_json({"type": "interrupted"})
                     if getattr(sc, 'turn_complete', False):
                         logger.info(f"Gemini Server reported: TURN COMPLETE")
                 
@@ -235,12 +311,11 @@ async def relay_gemini_to_browser(session_id: str):
                 
                 if sc and sc.output_transcription:
                     text = sc.output_transcription.text
-                    logger.info(f"AI Transcript: {text}")
                     ts = int((time.time() - start_time) * 1000)
                     transcript_history.append({"speaker": "interviewer", "text": text, "timestamp": ts})
                     
                     if db_session_id:
-                        asyncio.create_task(queries.record_transcript(db_session_id, "interviewer", text, ts))
+                        session_data["writes"].add(asyncio.create_task(queries.record_transcript(db_session_id, "interviewer", text, ts)))
                     
                     if websocket:
                         try:
@@ -250,12 +325,11 @@ async def relay_gemini_to_browser(session_id: str):
                     
                 if sc and sc.input_transcription:
                     text = sc.input_transcription.text
-                    logger.info(f"Candidate Transcript: {text}")
                     ts = int((time.time() - start_time) * 1000)
                     transcript_history.append({"speaker": "candidate", "text": text, "timestamp": ts})
                     
                     if db_session_id:
-                        asyncio.create_task(queries.record_transcript(db_session_id, "candidate", text, ts))
+                        session_data["writes"].add(asyncio.create_task(queries.record_transcript(db_session_id, "candidate", text, ts)))
                     
                     if websocket:
                         try:
@@ -275,10 +349,13 @@ async def relay_gemini_to_browser(session_id: str):
                 
     except Exception as e:
         logger.error(f"Relay error for {session_id}: {e}", exc_info=True)
+        websocket = session_data.get("websocket")
+        if websocket:
+            try:
+                await websocket.send_json({"type": "error", "code": "upstream_failed", "message": "The interviewer connection failed. Start a new practice."})
+            except Exception:
+                pass
+        await dispose_session(session_id, session_data)
     finally:
-        logger.info(f"Relay task finishing for session: {session_id}")
-        # Ensure session is closed
-        try:
-            await genai_session.__aexit__(None, None, None)
-        except: pass
+        pass
 

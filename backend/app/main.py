@@ -38,12 +38,14 @@ async def lifespan(app: FastAPI):
     # (Optionally) Close all active Gemini sessions in the session_store
     # For now, just ensure the store is cleared or logged
     logger.info(f"Clearing session store. Active sessions: {len(session_store.sessions)}")
-    session_store.sessions.clear()
+    from app.routers.interview import dispose_session
+    for sid, data in list(session_store.sessions.items()):
+        await dispose_session(sid, data)
 
 async def periodic_cleanup():
     while True:
         await asyncio.sleep(60)
-        session_store.cleanup(max_age=300) # Cleanup sessions older than 5 minutes
+        await session_store.cleanup(max_age=300) # Five minutes since disconnect, not relay activity
 
 from fastapi.middleware.cors import CORSMiddleware
 
