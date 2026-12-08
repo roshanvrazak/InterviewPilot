@@ -6,12 +6,15 @@ interface RoleCardProps {
   description: string;
   type: string;
   icon?: string;
+  selected?: boolean;
   onSelect: (id: string) => void;
 }
 
-export const RoleCard: React.FC<RoleCardProps> = ({ id, name, description, type, icon, onSelect }) => (
+export const RoleCard: React.FC<RoleCardProps> = ({ id, name, description, type, icon, selected, onSelect }) => (
   <button
     onClick={() => onSelect(id)}
+    aria-pressed={!!selected}
+    style={selected ? { border: '2px solid var(--accent-primary)', backgroundColor: 'var(--accent-surface)' } : undefined}
     className="group card-gradient-border text-left p-5 cursor-pointer min-h-[44px] w-full"
   >
     <div className="flex items-start justify-between gap-3">

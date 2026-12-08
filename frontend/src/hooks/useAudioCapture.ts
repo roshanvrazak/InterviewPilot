@@ -1,50 +1,75 @@
-// frontend/src/hooks/useAudioCapture.ts
-import { useRef, useCallback, useState } from 'react';
+import { useRef, useCallback, useState, useEffect } from 'react';
 
 export function useAudioCapture(onAudioChunk: (data: ArrayBuffer) => void) {
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const workletNodeRef = useRef<AudioWorkletNode | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const callback = useRef(onAudioChunk);
+  callback.current = onAudioChunk;
+  const generation = useRef(0);
+  const pending = useRef<Promise<void> | null>(null);
+  const release = useRef<() => void>(() => {});
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
 
-  const start = useCallback(async () => {
-    const mediaStream = await navigator.mediaDevices.getUserMedia({
-      audio: { sampleRate: 48000, channelCount: 1, echoCancellation: true, noiseSuppression: true }
-    });
-    streamRef.current = mediaStream;
-    setStream(mediaStream);
-
-    // Create context here to ensure it's within a user gesture
-    const audioContext = new AudioContext({ sampleRate: 48000 });
-    audioContextRef.current = audioContext;
-
-    await audioContext.audioWorklet.addModule('/pcm-processor.js');
-
-    const source = audioContext.createMediaStreamSource(mediaStream);
-    
-    const analyserNode = audioContext.createAnalyser();
-    analyserNode.fftSize = 256;
-    setAnalyser(analyserNode);
-
-    const workletNode = new AudioWorkletNode(audioContext, 'pcm-processor');
-    workletNodeRef.current = workletNode;
-
-    workletNode.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
-      onAudioChunk(event.data);
-    };
-
-    source.connect(analyserNode);
-    analyserNode.connect(workletNode);
-  }, [onAudioChunk]);
-
   const stop = useCallback(() => {
-    workletNodeRef.current?.disconnect();
-    audioContextRef.current?.close();
-    streamRef.current?.getTracks().forEach(track => track.stop());
+    generation.current++;
+    pending.current = null;
+    release.current();
+    release.current = () => {};
     setAnalyser(null);
     setStream(null);
   }, []);
 
+  const start = useCallback((): Promise<void> => {
+    if (pending.current) return pending.current;
+    const current = ++generation.current;
+    let media: MediaStream | undefined;
+    let context: AudioContext | undefined;
+    let source: MediaStreamAudioSourceNode | undefined;
+    let worklet: AudioWorkletNode | undefined;
+    const cleanup = () => {
+      if (worklet) { worklet.port.onmessage = null; worklet.disconnect(); }
+      source?.disconnect();
+      media?.getTracks().forEach(track => track.stop());
+      if (context && context.state !== 'closed') void context.close();
+    };
+    release.current = cleanup;
+    const check = () => {
+      if (current !== generation.current) {
+        cleanup();
+        throw new DOMException('Capture cancelled', 'AbortError');
+      }
+    };
+    const task = (async () => {
+      try {
+        media = await navigator.mediaDevices.getUserMedia({
+          audio: { sampleRate: 48000, channelCount: 1, echoCancellation: true, noiseSuppression: true },
+        });
+        check();
+        context = new AudioContext({ sampleRate: 48000 });
+        await context.audioWorklet.addModule('/pcm-processor.js');
+        check();
+        await context.resume();
+        check();
+        source = context.createMediaStreamSource(media);
+        const node = context.createAnalyser();
+        node.fftSize = 256;
+        worklet = new AudioWorkletNode(context, 'pcm-processor');
+        worklet.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
+          if (current === generation.current) callback.current(event.data);
+        };
+        source.connect(node);
+        node.connect(worklet);
+        setAnalyser(node);
+        setStream(media);
+      } catch (error) {
+        cleanup();
+        if (current === generation.current) { pending.current = null; setStream(null); setAnalyser(null); }
+        throw error;
+      }
+    })();
+    pending.current = task;
+    return task;
+  }, []);
+
+  useEffect(() => stop, [stop]);
   return { start, stop, analyser, stream };
 }

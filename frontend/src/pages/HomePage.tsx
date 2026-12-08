@@ -1,114 +1,66 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { RoleCard } from '../components/RoleCard';
 import { JDInput } from '../components/JDInput';
 import { RecentPractice } from '../components/RecentPractice';
 
-const roles = [
+export const roles = [
   { id: 'software_engineer', name: 'Software Engineer', description: 'General technical interview focusing on coding and system design.', type: 'Mixed', icon: '01' },
   { id: 'frontend_developer', name: 'Frontend Developer', description: 'Interview focusing on React, CSS, and web performance.', type: 'Technical', icon: '02' },
   { id: 'product_manager', name: 'Product Manager', description: 'Interview focusing on product strategy and execution.', type: 'Behavioral', icon: '03' },
-  { id: 'devops_engineer', name: 'DevOps Engineer', description: 'Interview focusing on infrastructure and automation.', type: 'Technical', icon: '04' }
+  { id: 'devops_engineer', name: 'DevOps Engineer', description: 'Interview focusing on infrastructure and automation.', type: 'Technical', icon: '04' },
 ];
 
-const difficulties = ['Easy', 'Medium', 'Hard'];
-
-const voices = [
-  { id: 'Kore', name: 'Kore', description: 'Professional & Youthful' },
-  { id: 'Aoife', name: 'Aoife', description: 'Warm & Professional' },
-  { id: 'Charli', name: 'Charli', description: 'Clear & Calm' },
-  { id: 'Fenris', name: 'Fenris', description: 'Deep & Authoritative' }
-];
-
-interface HomePageProps {
-  onSelectRole: (id: string, difficulty: string, jd: string) => void;
+export interface SetupDraft {
+  roleId: string;
+  difficulty: string;
+  jobDescription: string;
   selectedVoice: string;
-  setSelectedVoice: (voice: string) => void;
+  uploadStatus: string;
 }
 
-export const HomePage: React.FC<HomePageProps> = ({ onSelectRole, selectedVoice, setSelectedVoice }) => {
-  const [difficulty, setDifficulty] = useState('Medium');
-  const [jobDescription, setJobDescription] = useState('');
+interface HomePageProps {
+  draft: SetupDraft;
+  onChange: (change: Partial<SetupDraft>) => void;
+  onContinue: () => void;
+}
 
-  return (
-    <div>
-      {/* Config Section */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8 animate-fade-in-up delay-3">
-          {/* Difficulty */}
-          <div className="surface-elevated rounded-2xl p-5">
-            <label className="text-[13px] font-semibold mb-3 block tracking-wide" style={{ color: 'var(--text-muted)' }}>
-              DIFFICULTY
-            </label>
-            <div className="flex rounded-xl p-1 gap-1" style={{ backgroundColor: 'var(--bg-secondary)' }}>
-              {difficulties.map((diff) => (
-                <button
-                  key={diff}
-                  onClick={() => setDifficulty(diff)}
-                  className="flex-1 py-2 text-[13px] font-semibold rounded-lg transition-all cursor-pointer min-h-[40px]"
-                  style={
-                    difficulty === diff
-                      ? { backgroundColor: 'var(--accent-primary)', color: 'var(--text-on-accent)' }
-                      : { color: 'var(--text-muted)', backgroundColor: 'transparent' }
-                  }
-                  aria-pressed={difficulty === diff}
-                >
-                  {diff}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Voice */}
-          <div className="surface-elevated rounded-2xl p-5">
-            <label className="text-[13px] font-semibold mb-3 block tracking-wide" style={{ color: 'var(--text-muted)' }}>
-              INTERVIEWER VOICE
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {voices.map((voice) => (
-                <button
-                  key={voice.id}
-                  onClick={() => setSelectedVoice(voice.id)}
-                  className="text-left rounded-xl px-3 py-2.5 transition-all cursor-pointer min-h-[44px]"
-                  style={
-                    selectedVoice === voice.id
-                      ? { backgroundColor: 'var(--accent-surface)', border: '1.5px solid var(--accent-primary)' }
-                      : { backgroundColor: 'var(--bg-secondary)', border: '1.5px solid transparent' }
-                  }
-                  aria-pressed={selectedVoice === voice.id}
-                >
-                  <div className="font-semibold text-[13px]" style={{ color: selectedVoice === voice.id ? 'var(--accent-primary)' : 'var(--text-primary)' }}>
-                    {voice.name}
-                  </div>
-                  <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                    {voice.description}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* JD Input */}
-        <div className="mb-10 animate-fade-in-up delay-4">
-          <JDInput onJDChange={setJobDescription} />
-        </div>
-
-        {/* Role Selection */}
-        <div className="mb-6"><RecentPractice /></div>
-        <div className="mb-16 sm:mb-24 animate-fade-in-up delay-5">
-          <div className="flex items-center gap-4 mb-5">
-            <h2 className="text-lg sm:text-xl font-bold tracking-tight whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>
-              Choose a role
-            </h2>
-            <div className="h-px flex-1" style={{ backgroundColor: 'var(--border-primary)' }} />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {roles.map(role => (
-              <RoleCard key={role.id} {...role} onSelect={(id) => onSelectRole(id, difficulty, jobDescription)} />
-            ))}
-          </div>
-        </div>
+// Kore and Puck are prebuilt voices supported by the existing Gemini Live
+// integration. No audition or personality claims: see tests/README.md sources.
+export const HomePage: React.FC<HomePageProps> = ({ draft, onChange, onContinue }) => (
+  <div className="max-w-4xl mx-auto px-4 sm:px-6 pb-12 space-y-6">
+    <section aria-labelledby="role-heading">
+      <h2 id="role-heading" className="text-lg font-bold mb-3">1. Choose a role</h2>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {roles.map(role => <RoleCard key={role.id} {...role} selected={draft.roleId === role.id} onSelect={roleId => onChange({ roleId })} />)}
       </div>
-    </div>
-  );
-};
+    </section>
+    <section className="surface-elevated rounded-xl p-5" aria-labelledby="difficulty-heading">
+      <h2 id="difficulty-heading" className="text-lg font-bold mb-3">2. Choose difficulty</h2>
+      <div className="flex flex-wrap gap-3">
+        {['Easy', 'Medium', 'Hard'].map(difficulty => (
+          <button key={difficulty} className={draft.difficulty === difficulty ? 'btn-primary' : 'btn-secondary'}
+            aria-pressed={draft.difficulty === difficulty} onClick={() => onChange({ difficulty })}>{difficulty}</button>
+        ))}
+      </div>
+    </section>
+    <section aria-labelledby="jd-heading">
+      <h2 id="jd-heading" className="text-lg font-bold mb-3">3. Add a job description (optional)</h2>
+      <JDInput value={draft.jobDescription} status={draft.uploadStatus}
+        onJDChange={jobDescription => onChange({ jobDescription })}
+        onStatusChange={uploadStatus => onChange({ uploadStatus })} />
+    </section>
+    <details className="surface-elevated rounded-xl p-5">
+      <summary className="cursor-pointer font-semibold">Optional voice settings</summary>
+      <label htmlFor="interviewer-voice" className="block mt-4 mb-2">Interviewer voice</label>
+      <select id="interviewer-voice" className="btn-secondary" value={draft.selectedVoice}
+        onChange={event => onChange({ selectedVoice: event.target.value })}>
+        <option value="Kore">Kore (default)</option>
+        <option value="Puck">Puck</option>
+      </select>
+    </details>
+    <p style={{ color: 'var(--text-secondary)' }}>Next, check your microphone and review your choices before starting.</p>
+    <button className="btn-primary" disabled={!draft.roleId} onClick={onContinue}>Check microphone</button>
+    {!draft.roleId && <p className="text-sm">Choose a role to continue.</p>}
+    <RecentPractice />
+  </div>
+);

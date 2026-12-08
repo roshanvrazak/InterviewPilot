@@ -167,9 +167,9 @@ test('guest practice receives speech and completes without account prompts', asy
   page.on('request', request => { if (request.url().includes('/api/auth/')) accountRequests++; });
   await page.goto('/');
   await page.getByRole('button', { name: /Software Engineer/ }).click();
+  await page.getByRole('button', { name: 'Check microphone', exact: true }).click();
   await expect(page.getByText('Microphone detected', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Start Interview', exact: true }).click();
-  await page.getByRole('button', { name: 'Start practice', exact: true }).click();
+  await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await expect.poll(() => service.messages.some(message => Buffer.isBuffer(message) && message.length > 0)).toBe(true);
   service.send({ type: 'transcript', speaker: 'interviewer', text: 'Describe a useful project.' });
   await page.getByRole('button', { name: 'Open transcript' }).click();
