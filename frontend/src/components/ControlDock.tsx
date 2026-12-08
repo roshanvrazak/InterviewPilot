@@ -18,13 +18,6 @@ export const ControlDock: React.FC<ControlDockProps> = ({
 }) => {
   return (
     <div className="flex flex-wrap justify-center items-center gap-3 p-4 surface mx-auto my-6 rounded-lg">
-      {/* Status indicator if provided */}
-      {status && (
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5">
-          <span className="text-[12px] font-semibold" style={{ color: 'var(--text-secondary)' }}>{status}</span>
-        </div>
-      )}
-
       {/* Mic Toggle */}
       <button
         onClick={onToggleMute}
@@ -32,8 +25,10 @@ export const ControlDock: React.FC<ControlDockProps> = ({
         aria-pressed={isMuted}
         title={isMuted ? "Unmute" : "Mute"}
         aria-label={isMuted ? "Unmute microphone" : "Mute microphone"}
+        disabled={status !== 'active'}
       >
         {isMuted ? <MicOff size={18} className="md:w-5 md:h-5" /> : <Mic size={18} className="md:w-5 md:h-5" />}
+        <span>{isMuted ? 'Unmute microphone' : 'Mute microphone'}</span>
       </button>
 
       {/* Finish Answer - Primary Action */}
@@ -41,9 +36,11 @@ export const ControlDock: React.FC<ControlDockProps> = ({
         onClick={onFinish}
         className="btn-primary flex items-center justify-center"
         title="Finish Answer"
-        aria-label="Finish current answer"
+        aria-label="Finish answer"
+        disabled={status !== 'active'}
       >
         <Check size={20} strokeWidth={3} className="md:w-6 md:h-6 group-active:scale-90 transition-transform" />
+        <span>Finish answer</span>
       </button>
 
       {/* End Interview */}
@@ -52,8 +49,10 @@ export const ControlDock: React.FC<ControlDockProps> = ({
         className="btn-secondary"
         title="End Interview"
         aria-label="End interview"
+        disabled={status === 'ending' || status === 'connecting'}
       >
         <X size={18} className="md:w-5 md:h-5" />
+        <span>End interview</span>
       </button>
     </div>
   );

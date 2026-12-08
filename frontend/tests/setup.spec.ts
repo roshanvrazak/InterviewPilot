@@ -11,7 +11,7 @@ test('one final start opens one connection and one handshake under StrictMode', 
   await page.getByRole('button', { name: 'Check microphone', exact: true }).click();
   await expect(page.getByText('Microphone detected', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Start interview', exact: true }).dblclick();
-  await expect(page.getByText('Live Session', { exact: true })).toBeVisible();
+  await expect(page.getByText('Listening — microphone on', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start practice', exact: true })).toHaveCount(0);
   await expect.poll(() => service.messages.filter(message => typeof message === 'string' && JSON.parse(message).type === 'start').length).toBe(1);
   await expect.poll(() => service.messages.some(message => Buffer.isBuffer(message))).toBe(true);
@@ -140,7 +140,7 @@ test('failed capture rolls back audio and Retry starts once with the same draft'
   expect(service.messages).toHaveLength(0);
   await cdp.send('Browser.setPermission', { permission: { name: 'microphone' }, setting: 'granted', origin: baseURL, browserContextId });
   await page.getByRole('button', { name: 'Retry start', exact: true }).dblclick();
-  await expect(page.getByText('Live Session', { exact: true })).toBeVisible();
+  await expect(page.getByText('Listening — microphone on', { exact: true })).toBeVisible();
   const starts = service.messages.filter((message): message is string => typeof message === 'string' && JSON.parse(message).type === 'start');
   expect(starts).toHaveLength(1);
   expect(JSON.parse(starts[0])).toMatchObject({ role_id: 'product_manager', difficulty: 'Easy', job_description: 'Lead a product launch' });
@@ -189,7 +189,7 @@ test('connection closing before start acknowledgement releases media and allows 
   await expectReleased(page);
   expect(attempts).toBe(1);
   await page.getByRole('button', { name: 'Retry start', exact: true }).click();
-  await expect(page.getByText('Live Session', { exact: true })).toBeVisible();
+  await expect(page.getByText('Listening — microphone on', { exact: true })).toBeVisible();
   expect(attempts).toBe(2);
 });
 

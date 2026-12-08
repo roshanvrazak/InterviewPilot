@@ -1,14 +1,12 @@
-import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
-import { MessageSquare } from 'lucide-react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { AudioLines } from 'lucide-react';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { useAudioCapture } from '../hooks/useAudioCapture';
 import { useAudioPlayback } from '../hooks/useAudioPlayback';
 import { useMediaRecorder } from '../hooks/useMediaRecorder';
-import { AudioVisualizer, VisualizerState } from '../components/AudioVisualizer';
 import { ControlDock } from '../components/ControlDock';
-import { TranscriptDrawer } from '../components/TranscriptDrawer';
+import { TranscriptDrawer, TranscriptPanel, appendTranscript, type TranscriptItem } from '../components/TranscriptDrawer';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 
 interface InterviewPageProps {
   roleId: string;
@@ -21,14 +19,14 @@ interface InterviewPageProps {
 
 export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty, jobDescription, onScorecard, selectedVoice, onBack }) => {
   const { token } = useAuth();
-  const { theme } = useTheme();
-  const [transcripts, setTranscripts] = useState<any[]>([]);
+  const [transcripts, setTranscripts] = useState<TranscriptItem[]>([]);
+  const turnBoundary = useRef(false);
   const [status, setStatus] = useState<'idle' | 'connecting' | 'active' | 'ending'>('idle');
   const [isMuted, setIsMuted] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [windowWidth, setWindowWidth] = useState(window.innerWidth);
+  const [distractionFree, setDistractionFree] = useState(false);
   
-  const { init: initPlayback, playChunk, stop: stopPlayback, stopAll, analyser: playbackAnalyser } = useAudioPlayback();
+  const { init: initPlayback, playChunk, stop: stopPlayback, stopAll, isPlaying } = useAudioPlayback();
   const { start: startRecording, stop: stopRecording, audioBlob } = useMediaRecorder();
 
   const [segments, setSegments] = useState<{start: number, end: number}[]>([]);
@@ -41,40 +39,31 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
   const startSent = useRef(false);
   const failStart = useRef<(message: string) => void>(() => {});
   
-  // Track window size for responsive visualizer
-  useEffect(() => {
-    const handleResize = () => setWindowWidth(window.innerWidth);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  const visualizerSize = useMemo(() => {
-    if (windowWidth < 640) return 120;
-    return 144;
-  }, [windowWidth]);
-
   const onAudio = useCallback((data: ArrayBuffer) => { playChunk(data); }, [playChunk]);
 
   const onJson = useCallback((msg: any) => {
     if (msg.type === 'transcript') {
-      setStatus('active');
+      const boundary = turnBoundary.current;
+      turnBoundary.current = false;
       setTranscripts(prev => {
-        if (prev.length > 0 && prev[prev.length - 1].speaker === msg.speaker) {
-          const last = prev[prev.length - 1];
-          const newText = last.text.endsWith(' ') || msg.text.startsWith(' ') ? last.text + msg.text : last.text + " " + msg.text;
-          return [...prev.slice(0, -1), { ...last, text: newText }];
-        }
+        if (!boundary && prev.at(-1)?.speaker === msg.speaker) return appendTranscript(prev, msg);
         const now = performance.now() - interviewStartTimeRef.current;
         if (currentSegmentRef.current) {
           const start = currentSegmentRef.current.start;
           setSegments(s => [...s, { start, end: now }]);
         }
         currentSegmentRef.current = { start: now };
-        return [...prev, msg];
+        return appendTranscript(prev, msg, boundary);
       });
     } else if (msg.type === 'history') {
-      setTranscripts(msg.history);
+      setTranscripts(msg.history.reduce((items: TranscriptItem[], item: TranscriptItem) => appendTranscript(items, item), []));
+      turnBoundary.current = false;
       setStatus('active');
+    } else if (msg.type === 'turn_complete') {
+      turnBoundary.current = true;
+    } else if (msg.type === 'interrupted') {
+      stopAll();
+      turnBoundary.current = true;
     } else if (msg.type === 'session_id') {
       setStatus('active');
     } else if (msg.type === 'scorecard') {
@@ -82,7 +71,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
     } else if (msg.type === 'error') {
       failStart.current('Could not start the interview. Your setup is saved. Retry or go back to review it.');
     }
-  }, [setStatus]);
+  }, [stopAll]);
 
   useEffect(() => {
     if (audioBlob && receivedScorecard && !hasReportedScorecard) {
@@ -100,11 +89,11 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
   const connectRef = useRef(connect);
   connectRef.current = connect;
   
-  const { start: startCapture, stop: stopCapture, analyser: captureAnalyser, stream } = useAudioCapture((audioData) => {
-    if (!isMuted && startSent.current) send(audioData);
+  const { start: startCapture, stop: stopCapture, stream } = useAudioCapture((audioData) => {
+    if (!isMuted && status === 'active' && connected && startSent.current) send(audioData);
   });
 
-  const toggleMute = () => setIsMuted(!isMuted);
+  const toggleMute = () => setIsMuted(value => !value);
 
   const handleFinishAnswer = () => {
     stopAll();
@@ -185,24 +174,19 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
     return () => window.clearTimeout(timeout);
   }, [status, attempt]);
 
-  // Determine the global state for the single Aura visualizer
-  const getGlobalState = (): VisualizerState => {
-    if (status === 'connecting' || status === 'idle') return 'Connecting';
-    if (status === 'ending') return 'Thinking';
-    
-    // If AI is playing back, it's 'Speaking'
-    const isAISpeaking = playbackAnalyser && status === 'active'; // In real app, check if audio is actually playing
-    if (isAISpeaking) return 'Speaking';
-    
-    // Default to 'Listening' when active
-    return isMuted ? 'Idle' : 'Listening';
-  };
+  // Stop buffered speech on connection loss. Recovery policy belongs to #9.
+  useEffect(() => {
+    if (!connected) stopAll();
+  }, [connected, stopAll]);
 
-  const getActiveAnalyser = () => {
-    const state = getGlobalState();
-    if (state === 'Speaking') return playbackAnalyser;
-    return captureAnalyser;
-  };
+  const captureLive = stream?.getAudioTracks().some(track => track.readyState === 'live');
+  const audioStatus = status === 'ending' ? 'Preparing feedback — microphone off'
+    : status === 'connecting' ? 'Connecting — microphone not transmitting'
+    : !connected ? 'Disconnected — microphone not transmitting'
+    : isPlaying ? 'AI interviewer speaking'
+    : isMuted ? 'Microphone muted'
+    : captureLive ? 'Listening — microphone on' : 'Microphone unavailable';
+  const latestSpeech = [...transcripts].reverse().find(item => item.speaker === 'interviewer');
 
   if (status === 'idle') {
     return (
@@ -220,61 +204,49 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
   }
 
   return (
-    <div className="relative min-h-[calc(100dvh-120px)] flex flex-col" style={{ background: 'var(--bg-primary)' }}>
-      {/* Immersive Background */}
-      <div className="nebula-bg" />
-      <div className="nebula-blob nebula-blob-1" />
-      <div className="nebula-blob nebula-blob-2" />
-      <div className="nebula-blob nebula-blob-3" />
-
-      {/* Header */}
-      <header className="relative z-20 flex items-center justify-between px-6 py-4">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg surface">
-            <div className={`w-1.5 h-1.5 rounded-full ${status === 'active' ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}`} />
-            <span className="text-[12px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
-              {status === 'connecting' ? 'Establishing Connection' : 'Live Session'}
-            </span>
-          </div>
+    <div className="live-workspace">
+      <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-2xl mb-2">Practice Interview</h1>
+          <p className="text-[var(--text-secondary)]">{roleId.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())} · {difficulty}</p>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {status === 'ending' ? 'Practice ended' : connected && status === 'active' ? 'Connected' : connected ? 'Waiting for interviewer' : 'Not connected'}
+          </p>
         </div>
-
-        <button 
-          onClick={() => setIsDrawerOpen(true)}
-          className="btn-secondary"
-          aria-label="Open transcript"
-        >
-          <MessageSquare size={20} />
+        <button className="btn-secondary" aria-pressed={distractionFree}
+          onClick={() => setDistractionFree(value => !value)}>
+          {distractionFree ? 'Exit distraction-free view' : 'Distraction-free view'}
         </button>
       </header>
-
-      {/* Center Stage: The Aura */}
-      <section aria-label="Practice Interview" className="relative z-10 flex-1 flex flex-col items-center justify-center p-4">
-        <div className="relative">
-          <AudioVisualizer 
-            analyser={getActiveAnalyser()} 
-            state={getGlobalState()} 
-            size={visualizerSize}
-            theme={theme}
-          />
-        </div>
-        
-        {/* Role Hint */}
-        <div className="mt-12 text-center animate-fade-in delay-5">
-          <h1 className="text-xl font-bold mb-2">Practice Interview</h1>
-          <p className="text-lg font-medium">{roleId.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</p>
-        </div>
-      </section>
-
-      {/* Floating Control Dock */}
+      <div className={`live-layout ${distractionFree ? 'live-focused' : ''}`}>
+        <section aria-label="Practice Interview" className="surface live-stage">
+          <div className="flex items-center gap-3 text-[var(--accent-primary)]" role="status">
+            <AudioLines size={24} aria-hidden="true" />
+            <span>{audioStatus}</span>
+          </div>
+          {isMuted && isPlaying && <p className="text-sm mt-2">Microphone muted</p>}
+          <section aria-label="Latest interviewer speech" className="latest-speech">
+            <h2 className="speaker-label">AI interviewer</h2>
+            <p className="text-xl leading-relaxed whitespace-pre-wrap break-words">
+              {latestSpeech?.text || 'Interviewer speech will appear here when it arrives. You can listen and speak naturally.'}
+            </p>
+          </section>
+          <p className="text-sm text-[var(--text-secondary)]">Finished speaking? Use Finish answer to invite the next response.</p>
+        </section>
+        {!distractionFree && <div className="desktop-transcript"><TranscriptPanel transcripts={transcripts} /></div>}
+      </div>
+      <div className={distractionFree ? 'mt-4' : 'mobile-transcript mt-4'}>
+        <button className="btn-secondary" aria-haspopup="dialog" aria-expanded={isDrawerOpen}
+          onClick={() => setIsDrawerOpen(true)}>Open transcript</button>
+      </div>
       <ControlDock 
         isMuted={isMuted}
         onToggleMute={toggleMute}
         onFinish={handleFinishAnswer}
         onEnd={handleEnd}
-        status={status}
+        status={connected ? status : status === 'ending' ? 'ending' : 'disconnected'}
       />
 
-      {/* Transcript Drawer */}
       <TranscriptDrawer 
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}

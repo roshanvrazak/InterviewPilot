@@ -1,73 +1,90 @@
-import React, { useRef, useEffect } from 'react';
+import { useRef, useEffect } from 'react';
 import { X } from 'lucide-react';
 
-interface TranscriptItem {
-  speaker: string;
+export interface TranscriptItem {
+  speaker: 'interviewer' | 'candidate';
   text: string;
   timestamp?: number;
 }
 
-interface TranscriptDrawerProps {
-  isOpen: boolean;
-  onClose: () => void;
-  transcripts: TranscriptItem[];
+// History contains the same raw chunks as the live stream. Never infer questions
+// or remove repeated speech; only coalesce adjacent chunks from the same speaker.
+export function appendTranscript(items: TranscriptItem[], item: TranscriptItem, boundary = false): TranscriptItem[] {
+  const last = items.at(-1);
+  if (!boundary && last?.speaker === item.speaker) {
+    return [...items.slice(0, -1), { ...last, text: last.text + item.text }];
+  }
+  return [...items, item];
 }
 
-export const TranscriptDrawer: React.FC<TranscriptDrawerProps> = ({ isOpen, onClose, transcripts }) => {
+function TranscriptContent({ transcripts }: { transcripts: TranscriptItem[] }) {
   const scrollRef = useRef<HTMLDivElement>(null);
-
+  const following = useRef(true);
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [transcripts, isOpen]);
-
+    if (following.current && scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [transcripts]);
   return (
-    <div 
-      hidden={!isOpen}
-      className={`fixed right-0 top-0 h-screen w-full sm:w-80 md:w-96 glass-panel border-l border-[var(--border-primary)] z-50 transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
-    >
-      <div className="flex flex-col h-full">
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-[var(--border-subtle)]">
-          <h2 className="text-lg font-bold text-[var(--text-primary)]">Transcript</h2>
-          <button 
-            onClick={onClose}
-            className="p-2 hover:bg-[var(--bg-surface-hover)] rounded-full transition-colors cursor-pointer"
-            aria-label="Close transcript"
-          >
-            <X size={20} className="text-[var(--text-secondary)]" />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-6 scrollbar-hide">
-          {transcripts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-[var(--text-muted)] opacity-50">
-              <span className="text-sm">No messages yet</span>
-            </div>
-          ) : (
-            transcripts.map((item, index) => (
-              <div key={index} className="flex flex-col gap-1 animate-fade-in">
-                <span className={`text-[10px] font-bold uppercase tracking-widest ${
-                  item.speaker.toLowerCase() === 'interviewer' || item.speaker.toLowerCase() === 'candidate'
-                    ? 'text-[var(--text-muted)]'
-                    : 'text-[var(--accent-primary)]'
-                }`}>
-                  {item.speaker === 'interviewer' ? 'AI interviewer' : 'Candidate'}
-                </span>
-                <div className={`p-3.5 rounded-2xl text-sm leading-relaxed ${
-                  item.speaker.toLowerCase() === 'interviewer' 
-                    ? 'bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] rounded-tl-sm' 
-                     : 'bg-[var(--accent-surface)] text-[var(--text-primary)] rounded-tr-sm'
-                }`}>
-                  {item.text}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
+    <div ref={scrollRef} className="transcript-scroll" tabIndex={0} aria-label="Transcript messages"
+      onScroll={event => {
+        const node = event.currentTarget;
+        following.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48;
+      }}>
+      {transcripts.length === 0 ? <p className="text-[var(--text-secondary)]">Speech will appear here as the conversation begins.</p> :
+        transcripts.map((item, index) => (
+          <div key={index} className="transcript-turn">
+            <p className="speaker-label">{item.speaker === 'interviewer' ? 'AI interviewer' : 'Candidate'}</p>
+            <p className="whitespace-pre-wrap break-words">{item.text}</p>
+          </div>
+        ))}
     </div>
   );
-};
+}
+
+export function TranscriptPanel({ transcripts }: { transcripts: TranscriptItem[] }) {
+  return (
+    <section aria-label="Full transcript" className="surface transcript-panel">
+      <h2 className="text-lg font-bold p-4 border-b border-[var(--border-subtle)]">Transcript</h2>
+      <TranscriptContent transcripts={transcripts} />
+    </section>
+  );
+}
+
+export function TranscriptDrawer({ isOpen, onClose, transcripts }: {
+  isOpen: boolean; onClose: () => void; transcripts: TranscriptItem[];
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    dialog.current?.showModal();
+    close.current?.focus();
+    return () => {
+      dialog.current?.close();
+      previous?.focus();
+    };
+  }, [isOpen]);
+  return (
+    <dialog ref={dialog} className="transcript-dialog" aria-labelledby="transcript-title"
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onKeyDown={event => {
+        if (event.key !== 'Tab') return;
+        const controls = event.currentTarget.querySelectorAll<HTMLElement>('button, [tabindex="0"]');
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }}>
+      <div className="flex items-center justify-between p-4 border-b border-[var(--border-subtle)]">
+        <h2 id="transcript-title" className="text-lg font-bold">Transcript</h2>
+        <button ref={close} className="btn-secondary" onClick={onClose} aria-label="Close transcript"><X size={18} /></button>
+      </div>
+      {isOpen && <TranscriptContent transcripts={transcripts} />}
+    </dialog>
+  );
+}

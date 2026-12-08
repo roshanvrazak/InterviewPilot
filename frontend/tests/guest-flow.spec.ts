@@ -35,14 +35,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     service.audio(Buffer.alloc(4800));
     await page.screenshot({ path: `test-results/live-${colorScheme}.png`, fullPage: true });
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    const staticCanvas = await page.locator('canvas').evaluate(canvas => (canvas as HTMLCanvasElement).toDataURL());
     await page.getByRole('button', { name: 'Open transcript' }).click();
-    await expect(page.getByText('Tell me about a project.')).toBeVisible();
-    await expect(page.getByText('AI interviewer', { exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Tell me about a project.')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('AI interviewer', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close transcript' }).click();
-    await page.getByRole('button', { name: 'Finish current answer' }).click();
+    await page.getByRole('button', { name: 'Finish answer', exact: true }).click();
     await expect.poll(() => service.messages.some(message => typeof message === 'string' && JSON.parse(message).type === 'client_turn_complete')).toBe(true);
-    expect(await page.locator('canvas').evaluate(canvas => (canvas as HTMLCanvasElement).toDataURL())).toBe(staticCanvas);
     const feedback = {
       overall_score: 7.5, summary: 'Explain your own contribution more clearly.',
       categories: { Communication: { score: 7.5, feedback: 'Use a concrete example.' } },
