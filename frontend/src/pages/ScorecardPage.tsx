@@ -57,119 +57,158 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
     }, duration);
   };
 
-  const renderTechnicalBar = (value: number, max: number, color: string) => {
-    const segments = 20;
-    const filled = Math.round((value / max) * segments);
-    return (
-      <div className="flex gap-1 h-3 mt-2">
-        {Array.from({ length: segments }).map((_, i) => (
-          <div 
-            key={i} 
-            className={`flex-1 ${i < filled ? '' : 'opacity-10'}`} 
-            style={{ backgroundColor: i < filled ? color : 'var(--border-primary)' }} 
-          />
-        ))}
-      </div>
-    );
-  };
-
   return (
-    <div className="max-w-4xl mx-auto py-12 px-4 sm:px-6 font-mono">
-      {/* Report Header */}
-      <div className="border border-[var(--border-primary)] bg-black p-8 sm:p-12 relative overflow-hidden mb-8">
-        <div className="flex items-center gap-3 text-[var(--border-primary)] mb-8">
-          <Terminal size={20} />
-          <h1 className="text-sm font-bold uppercase tracking-[0.4em]">Diagnostic_Performance_Report</h1>
-          <div className="flex-grow h-[1px] bg-[var(--border-subtle)]" />
-          <span className="text-[10px] opacity-50">REF_ID: {Math.random().toString(16).slice(2, 10).toUpperCase()}</span>
+    <div className="max-w-3xl mx-auto py-8 sm:py-12 px-4 sm:px-6">
+      {/* Score Header */}
+      <div className="surface-elevated rounded-3xl p-8 sm:p-12 text-center relative overflow-hidden animate-fade-in-up mb-8 border border-[var(--border-subtle)]">
+        {/* Cinematic Aura Background */}
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden" aria-hidden="true">
+          <div className="absolute w-[300px] h-[300px] rounded-full opacity-20 blur-[100px] animate-pulse" 
+            style={{ background: 'var(--accent-primary)', top: '10%', left: '20%' }} />
+          <div className="absolute w-[250px] h-[250px] rounded-full opacity-10 blur-[80px] animate-pulse" 
+            style={{ background: 'var(--accent-secondary)', bottom: '10%', right: '20%', animationDelay: '1s' }} />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mb-10">
-           {/* Aggregated Score */}
-           <div>
-              <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest">Aggregated_Score_Index</span>
-              <div className="flex items-baseline gap-4 mt-2">
-                 <span className="text-7xl font-bold text-white tracking-tighter">{scorecard.overall_score}</span>
-                 <span className="text-xl text-[var(--text-muted)]">/ 10.0</span>
+        <div className="relative z-10">
+          <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.3em] mb-10 opacity-70" style={{ color: 'var(--accent-primary)' }}>
+            Performance Report
+          </div>
+
+          {/* Centered Large Radial Score */}
+          <div className="flex flex-col items-center justify-center mb-10">
+            <div className="relative inline-flex items-center justify-center group" role="img" aria-label={`Overall score: ${scorecard.overall_score} out of 10`}>
+              {/* Outer Glow Ring */}
+              <div className="absolute inset-0 rounded-full blur-xl opacity-20 group-hover:opacity-40 transition-opacity duration-700"
+                style={{ background: 'var(--accent-primary)' }} />
+              
+              <svg className="w-48 h-48 sm:w-56 sm:h-56 transform -rotate-90 relative z-10">
+                <circle cx="50%" cy="50%" r="45%" strokeWidth="1" fill="transparent" style={{ stroke: 'var(--border-subtle)' }} strokeDasharray="4 4" />
+                <circle cx="50%" cy="50%" r="45%" strokeWidth="8" fill="transparent"
+                  strokeDasharray={565} strokeDashoffset={565 - (565 * scorecard.overall_score) / 10}
+                  strokeLinecap="round" style={{ stroke: 'var(--accent-primary)', transition: 'stroke-dashoffset 1.5s cubic-bezier(0.34, 1.56, 0.64, 1)' }}
+                />
+              </svg>
+              
+              <div className="absolute inset-0 flex flex-col items-center justify-center z-20">
+                <span className="text-6xl sm:text-7xl font-black tracking-tighter" style={{ color: 'var(--text-primary)' }}>{scorecard.overall_score}</span>
+                <span className="text-[12px] font-bold uppercase tracking-[0.2em] mt-1 opacity-50" style={{ color: 'var(--text-muted)' }}>Score</span>
               </div>
-              {renderTechnicalBar(scorecard.overall_score, 10, 'var(--accent-primary)')}
-           </div>
+            </div>
 
-           {/* JD Match Score */}
-           {scorecard.jd_match_score !== undefined && (
-             <div>
-                <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest">JD_Requirement_Match</span>
-                <div className="flex items-baseline gap-4 mt-2">
-                   <span className="text-7xl font-bold text-[var(--success)] tracking-tighter">{scorecard.jd_match_score}%</span>
+            {/* Secondary Minimalist JD Match Gauge */}
+            {scorecard.jd_match_score !== undefined && (
+              <div className="mt-8 flex items-center gap-4 px-6 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/50 backdrop-blur-sm"
+                   role="img" aria-label={`JD match score: ${scorecard.jd_match_score} percent`}>
+                <div className="relative w-12 h-12 flex items-center justify-center">
+                  <svg className="w-full h-full transform -rotate-90">
+                    <circle cx="50%" cy="50%" r="40%" strokeWidth="2" fill="transparent" style={{ stroke: 'var(--border-subtle)' }} />
+                    <circle cx="50%" cy="50%" r="40%" strokeWidth="2" fill="transparent"
+                      strokeDasharray={100} strokeDashoffset={100 - (scorecard.jd_match_score)}
+                      strokeLinecap="round" style={{ stroke: 'var(--success)', transition: 'stroke-dashoffset 1s ease-out' }}
+                    />
+                  </svg>
+                  <span className="absolute text-[10px] font-bold" style={{ color: 'var(--text-primary)' }}>{scorecard.jd_match_score}%</span>
                 </div>
-                {renderTechnicalBar(scorecard.jd_match_score, 100, 'var(--success)')}
-             </div>
-           )}
-        </div>
+                <div className="text-left">
+                  <div className="text-[10px] font-bold uppercase tracking-wider opacity-50">JD Match</div>
+                  <div className="text-[12px] font-semibold" style={{ color: 'var(--success)' }}>High Relevance</div>
+                </div>
+              </div>
+            )}
+          </div>
 
-        <div className="border-t border-[var(--border-subtle)] pt-8">
-          <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest mb-3 block">Executive_Summary</span>
-          <p className="text-sm leading-relaxed text-white border-l-2 border-[var(--border-primary)] pl-6 py-2">
-            {scorecard.summary}
-          </p>
+          {/* Summary */}
+          <div className="max-w-xl mx-auto">
+            <p className="text-[15px] leading-relaxed font-medium" style={{ color: 'var(--text-secondary)' }}>
+              {scorecard.summary}
+            </p>
+          </div>
         </div>
 
         {/* Audio Interface */}
         {audioUrl && (
-          <div className="mt-10 p-6 border border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
-            <div className="flex items-center gap-2 mb-4 text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
-              <ShieldCheck size={14} className="text-[var(--border-primary)]" />
-              Audio_Verification_Stream
+          <div className="mt-10 p-5 rounded-2xl relative z-10 border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/30 backdrop-blur-md">
+            <div className="text-[10px] font-bold uppercase tracking-[0.2em] mb-4 flex items-center justify-center gap-2 opacity-50">
+              <div className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)] animate-pulse" />
+              Recording Session
             </div>
-            <audio ref={audioRef} controls src={audioUrl} className="w-full h-8 opacity-60" />
+            <audio ref={audioRef} controls src={audioUrl} className="w-full h-10 opacity-80 hover:opacity-100 transition-opacity" />
           </div>
         )}
       </div>
 
       {/* Category Diagnostics */}
       {scorecard.categories && (
-        <div className="mb-12">
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] mb-6 flex items-center gap-4">
-            <Info size={14} className="text-[var(--border-primary)]" />
-            Evaluation_Matrix
-          </h3>
-          <div className="space-y-4">
-            {Object.entries(scorecard.categories).map(([key, value]: [string, any], index) => (
-              <div key={key} className="border border-[var(--border-subtle)] bg-black p-6 group hover:border-[var(--border-primary)] transition-colors">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-                  <div className="flex items-center gap-4">
-                    <span className="text-[10px] text-[var(--text-muted)]">0{index + 1}</span>
-                    <h4 className="capitalize text-sm font-bold text-white tracking-widest">{key.replace('_', ' ')}</h4>
-                  </div>
-                  <div className="flex items-center gap-6">
-                    <div className="text-right">
-                       <span className="text-xl font-bold text-[var(--accent-primary)]">{value.score}</span>
-                       <span className="text-[10px] text-[var(--text-muted)] ml-1">/ 10</span>
+        <div className="animate-fade-in-up delay-1 mb-12">
+          <div className="flex items-center justify-between mb-6 px-1">
+            <h3 className="text-[12px] font-bold uppercase tracking-[0.25em] opacity-40" style={{ color: 'var(--text-primary)' }}>
+              Evaluation Breakdown
+            </h3>
+            <div className="h-[1px] flex-grow mx-4 bg-[var(--border-primary)] opacity-20" />
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            {Object.entries(scorecard.categories).map(([key, value]: [string, any], index) => {
+              // More dynamic bento sizing logic for a 12-column grid
+              const spanClass = index % 5 === 0 ? 'md:col-span-8' : 
+                                index % 5 === 1 ? 'md:col-span-4' : 
+                                index % 5 === 2 ? 'md:col-span-4' :
+                                index % 5 === 3 ? 'md:col-span-4' :
+                                'md:col-span-4';
+              
+              return (
+                <div 
+                  key={key} 
+                  className={`${spanClass} bg-[var(--bg-elevated)] border border-[var(--border-primary)] rounded-[2rem] p-8 flex flex-col h-full bg-gradient-to-br from-[var(--bg-elevated)] via-[var(--bg-elevated)] to-[var(--bg-secondary)]/30 transition-all duration-500 hover:border-[var(--accent-primary)]/30 hover:shadow-[0_20px_40px_rgba(0,0,0,0.03)] group relative overflow-hidden`}
+                >
+                  <div className="flex justify-between items-start mb-6 relative z-10">
+                    <div>
+                      <h4 className="capitalize text-[15px] font-bold tracking-tight mb-1" style={{ color: 'var(--text-primary)' }}>
+                        {key.replace('_', ' ')}
+                      </h4>
+                      <div className="h-1 w-6 rounded-full bg-gradient-to-r from-[var(--accent-primary)] to-transparent opacity-40 group-hover:w-10 transition-all duration-500" />
                     </div>
-                    {scorecard.segments && scorecard.segments[index] && (
-                      <button
-                        onClick={() => playSegment(scorecard.segments[index].start, scorecard.segments[index].end)}
-                        className="px-3 py-1 border border-[var(--border-primary)] text-[10px] font-bold uppercase tracking-widest text-[var(--border-primary)] hover:bg-[var(--border-primary)] hover:text-black transition-all cursor-pointer"
-                      >
-                        [ PLAY_SEGMENT ]
-                      </button>
-                    )}
+                    <div className="flex flex-col items-end">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-3xl font-black font-mono leading-none tracking-tighter" style={{ color: 'var(--accent-primary)' }}>
+                          {value.score}
+                        </span>
+                        <span className="text-[10px] font-bold uppercase opacity-20">/ 10</span>
+                      </div>
+                    </div>
                   </div>
+                  
+                  <p className="text-[14px] leading-relaxed mb-8 flex-grow font-medium opacity-80" style={{ color: 'var(--text-secondary)' }}>
+                    {value.feedback}
+                  </p>
+                  
+                  {scorecard.segments && scorecard.segments[index] && (
+                    <button
+                      onClick={() => playSegment(scorecard.segments[index].start, scorecard.segments[index].end)}
+                      className="mt-auto group/btn flex items-center gap-3 self-start py-2 px-1 rounded-full text-[11px] font-bold uppercase tracking-[0.15em] text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition-all duration-300 cursor-pointer"
+                      aria-label={`Replay your response for ${key.replace('_', ' ')}`}
+                    >
+                      <div className="w-8 h-8 rounded-full border border-[var(--border-primary)] flex items-center justify-center group-hover/btn:border-[var(--accent-primary)] group-hover/btn:bg-[var(--accent-surface)] transition-all duration-300">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 fill-current" viewBox="0 0 20 20">
+                          <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+                        </svg>
+                      </div>
+                      <span>Replay</span>
+                    </button>
+                  )}
+                  
+                  {/* Decorative background element */}
+                  <div className="absolute -bottom-6 -right-6 w-24 h-24 rounded-full bg-[var(--accent-primary)]/5 blur-3xl group-hover:bg-[var(--accent-primary)]/10 transition-colors duration-500" />
                 </div>
-                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                  {value.feedback}
-                </p>
-                <div className="mt-4 opacity-30">
-                   {renderTechnicalBar(value.score, 10, 'var(--accent-primary)')}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
 
-      {/* Improvement & Tips */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+
+      {/* Gap Analysis + Tips */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6 animate-fade-in-up delay-2">
         {scorecard.gap_analysis && (
           <div className="border border-[var(--danger)] bg-black p-6">
             <h3 className="font-bold mb-6 flex items-center gap-3 text-[11px] text-[var(--danger)] uppercase tracking-widest">
@@ -213,7 +252,14 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
           className="flex items-center justify-center gap-3 py-4 border border-[var(--border-primary)] text-sm font-bold uppercase tracking-[0.2em] text-[var(--border-primary)] hover:bg-[var(--border-primary)] hover:text-black disabled:opacity-50 transition-all cursor-pointer"
         >
           {isDownloading ? (
-             <span>[ ENCRYPTING_EXPORT... ]</span>
+            <div className="flex items-center gap-2">
+              <div className="flex gap-1">
+                <div className="w-1 h-1 rounded-full bg-[var(--accent-primary)] animate-pulse" />
+                <div className="w-1 h-1 rounded-full bg-[var(--accent-primary)] animate-pulse [animation-delay:0.2s]" />
+                <div className="w-1 h-1 rounded-full bg-[var(--accent-primary)] animate-pulse [animation-delay:0.4s]" />
+              </div>
+              <span className="text-[11px] font-bold uppercase tracking-widest opacity-70">Exporting</span>
+            </div>
           ) : (
             <>
               <Download size={18} />

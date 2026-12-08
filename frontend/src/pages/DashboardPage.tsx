@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Terminal, Database, Clock, Activity } from 'lucide-react';
+import { Clock, History as HistoryIcon } from 'lucide-react';
 
 interface Analytics {
   total_interviews: number;
@@ -21,6 +21,16 @@ export const DashboardPage: React.FC<{ onLoginPrompt: () => void, onGoToHome: ()
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const groupedHistory = useMemo(() => {
+    return history.reduce((acc, item) => {
+      const date = new Date(item.started_at);
+      const monthYear = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      if (!acc[monthYear]) acc[monthYear] = [];
+      acc[monthYear].push(item);
+      return acc;
+    }, {} as Record<string, HistoryItem[]>);
+  }, [history]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -79,18 +89,10 @@ export const DashboardPage: React.FC<{ onLoginPrompt: () => void, onGoToHome: ()
   }
 
   return (
-    <div className="max-w-5xl mx-auto p-4 sm:p-6 md:p-8 font-mono">
-      <header className="mb-12 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
-        <div>
-           <div className="flex items-center gap-2 text-[var(--border-primary)] mb-1">
-              <Database size={18} />
-              <span className="text-[10px] font-bold uppercase tracking-[0.3em]">System Command Center</span>
-           </div>
-           <h2 className="text-3xl font-bold tracking-tighter text-white uppercase">Personnel_Dashboard</h2>
-        </div>
-        <div className="text-[10px] text-[var(--text-muted)] uppercase tracking-widest text-right">
-           LAST_SYNC: {new Date().toLocaleTimeString()}
-        </div>
+    <div className="max-w-4xl mx-auto p-4 sm:p-6 md:p-8 animate-fade-in-up">
+      <header className="mb-8 sm:mb-12">
+        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">Dashboard</h2>
+        <p className="mt-2 text-[14px] text-[var(--text-secondary)]">Track your performance and interview history in real-time.</p>
       </header>
 
       {error && (
@@ -100,26 +102,31 @@ export const DashboardPage: React.FC<{ onLoginPrompt: () => void, onGoToHome: ()
       )}
 
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-24">
-          <div className="w-12 h-12 border border-[var(--border-primary)] border-t-transparent animate-spin mb-6" />
-          <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-[var(--border-primary)] animate-pulse">Syncing_Mainframe_Data...</p>
+        <div className="flex flex-col items-center justify-center py-24 animate-fade-in">
+          <div className="relative">
+            <div className="w-12 h-12 rounded-full border-2 border-[var(--accent-primary)] opacity-20" />
+            <div className="absolute inset-0 w-12 h-12 rounded-full border-2 border-[var(--accent-primary)] animate-ping opacity-40" />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="w-2 h-2 rounded-full bg-[var(--accent-primary)] animate-pulse" />
+            </div>
+          </div>
+          <p className="mt-8 text-[11px] font-bold uppercase tracking-[0.3em] text-[var(--text-muted)] animate-pulse">Syncing Data</p>
         </div>
       ) : (
         <>
-          {/* Stats Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
-            <div className="border border-[var(--border-subtle)] bg-black p-6 group hover:border-[var(--border-primary)] transition-colors relative overflow-hidden">
-              <div className="absolute bottom-0 left-0 w-full h-[1px] bg-[var(--border-primary)] opacity-0 group-hover:opacity-100 transition-opacity" />
-              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">Interviews_Completed</span>
-              <p className="text-5xl font-bold mt-3 text-white">{analytics?.total_interviews || 0}</p>
+          {/* Stats */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-10 sm:mb-12">
+            <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-primary)] relative overflow-hidden group animate-fade-in-up delay-1">
+              <div className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-[var(--accent-primary)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">Total Interviews</span>
+              <p className="text-4xl font-bold mt-2 text-[var(--text-primary)]">{analytics?.total_interviews || 0}</p>
             </div>
-            
-            <div className="border border-[var(--border-subtle)] bg-black p-6 group hover:border-[var(--border-primary)] transition-colors relative overflow-hidden">
-              <div className="absolute bottom-0 left-0 w-full h-[1px] bg-[var(--border-primary)] opacity-0 group-hover:opacity-100 transition-opacity" />
-              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">Aggregated_Performance</span>
-              <p className="text-5xl font-bold mt-3 text-white">
+            <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-primary)] relative overflow-hidden group animate-fade-in-up delay-2">
+              <div className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-[var(--accent-primary)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">Average Score</span>
+              <p className="text-4xl font-bold mt-2 text-[var(--text-primary)]">
                 {analytics?.average_score != null ? Number(analytics.average_score).toFixed(1) : '0.0'}
-                <span className="text-lg opacity-30 ml-2">/100</span>
+                <span className="text-lg font-medium ml-1 text-[var(--text-muted)]">/100</span>
               </p>
             </div>
 
@@ -133,58 +140,89 @@ export const DashboardPage: React.FC<{ onLoginPrompt: () => void, onGoToHome: ()
             </div>
           </div>
 
-          {/* History / Process Log */}
-          <div>
-            <div className="flex items-center justify-between mb-6 border-b border-[var(--border-subtle)] pb-2">
-              <div className="flex items-center gap-2">
-                <Clock size={14} className="text-[var(--border-primary)]" />
-                <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--text-primary)]">Process_Log_History</h3>
+          {/* History */}
+          <div className="animate-fade-in-up delay-3">
+            <div className="flex items-center justify-between mb-8">
+              <div>
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">Interview History</h3>
+                <div className="h-0.5 w-4 bg-[var(--accent-primary)] mt-1 rounded-full" />
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 border border-[var(--border-primary)] text-[var(--border-primary)]">
-                {history.length} RECORDS_FOUND
+              <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-[var(--accent-surface)] text-[var(--accent-primary)] border border-[var(--accent-primary)] border-opacity-10">
+                {history.length} session{history.length !== 1 ? 's' : ''}
               </span>
             </div>
 
             {history.length === 0 ? (
-              <div className="border border-[var(--border-subtle)] border-dashed py-24 text-center">
-                <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-[var(--text-muted)] mb-8">No Session Data Found In Local Cache</p>
-                <button onClick={onGoToHome} className="btn-primary px-10 py-3 cursor-pointer">
-                  [ EXECUTE: INITIAL_SESSION ]
-                </button>
+              <div className="relative overflow-hidden rounded-[2.5rem] p-12 sm:p-20 text-center border border-[var(--border-primary)] bg-[var(--bg-surface)] shadow-2xl animate-fade-in-up">
+                <div className="nebula-bg opacity-40" />
+                <div className="nebula-blob nebula-blob-1 opacity-20" />
+                <div className="nebula-blob nebula-blob-2 opacity-20" />
+                
+                <div className="relative z-10">
+                  <div className="w-16 h-16 rounded-2xl bg-[var(--accent-surface)] border border-[var(--accent-glow)] flex items-center justify-center mx-auto mb-8 animate-float shadow-lg shadow-orange-500/10">
+                    <HistoryIcon size={32} className="text-[var(--accent-primary)]" />
+                  </div>
+                  <h3 className="text-2xl font-bold tracking-tight mb-3 text-[var(--text-primary)]">Your Journey Awaits</h3>
+                  <p className="text-[15px] mb-10 text-[var(--text-secondary)] max-w-sm mx-auto leading-relaxed">
+                    You haven't completed any interviews yet. Start your first session to unlock personalized analytics and performance tracking.
+                  </p>
+                  <button onClick={onGoToHome} className="btn-primary text-[15px] px-8 py-3.5 shadow-xl shadow-orange-500/20 cursor-pointer">
+                    Start First Interview
+                  </button>
+                </div>
               </div>
             ) : (
-              <div className="space-y-0 border border-[var(--border-subtle)]">
-                {history.map((item, idx) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-5 border-b border-[var(--border-subtle)] last:border-0 hover:bg-[var(--border-primary)] group transition-all cursor-default"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-4 mb-2">
-                        <span className="text-[10px] font-bold text-[var(--text-muted)] group-hover:text-black">0{idx + 1}</span>
-                        <h4 className="font-bold text-[14px] text-white group-hover:text-black uppercase tracking-tight">{item.role}</h4>
-                        <span className="text-[10px] font-bold px-2 py-0.5 border border-white/20 text-[var(--text-muted)] group-hover:text-black group-hover:border-black/20 uppercase tracking-widest">{item.type}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] group-hover:text-black/70">
-                        <Activity size={10} />
-                        <span>TIMESTAMP: {new Date(item.started_at).toLocaleString().toUpperCase()}</span>
-                      </div>
-                    </div>
+              <div className="relative pl-8 sm:pl-10 ml-2">
+                {/* Vertical Timeline Line */}
+                <div className="absolute left-0 top-2 bottom-0 w-px bg-[var(--border-primary)]" />
+                
+                {Object.entries(groupedHistory).map(([monthYear, items]) => (
+                  <div key={monthYear} className="mb-12 last:mb-0">
+                    {/* Date Sub-header */}
+                    <h4 className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)] mb-6 flex items-center">
+                      <span className="bg-[var(--bg-primary)] pr-4 relative z-10">{monthYear}</span>
+                    </h4>
                     
-                    <div className="mt-4 sm:mt-0 flex items-center gap-8">
-                       <div className="flex flex-col items-end">
-                          <span className="text-[9px] font-bold text-[var(--text-muted)] group-hover:text-black uppercase tracking-widest">Score_Index</span>
-                          <span className="text-xl font-bold font-mono" style={{ color: getScoreColor(item.score) }}>
-                            {item.score}%
-                          </span>
-                       </div>
-                       <div
-                        className="w-10 h-10 border flex items-center justify-center font-bold text-lg"
-                        style={{ borderColor: getScoreColor(item.score), color: getScoreColor(item.score) }}
-                        aria-label={`Grade: ${getLetterGrade(item.score)}`}
-                      >
-                        {getLetterGrade(item.score)}
-                      </div>
+                    <div className="space-y-6">
+                      {items.map((item) => (
+                        <div key={item.id} className="relative group/item">
+                          {/* Timeline Marker */}
+                          <div className="absolute -left-[32px] sm:-left-[40px] top-6 w-2 h-2 rounded-full border border-[var(--border-primary)] bg-[var(--bg-primary)] z-10 group-hover/item:border-[var(--accent-primary)] group-hover/item:scale-125 transition-all duration-300" />
+                          
+                          <div
+                            className="p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-primary)] hover:border-[var(--accent-glow)] hover:bg-[var(--bg-surface-hover)] hover:shadow-medium transition-all duration-300 backdrop-blur-sm group/card"
+                          >
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 mb-1.5">
+                                  <h4 className="font-bold text-[15px] text-[var(--text-primary)]">{item.role}</h4>
+                                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--accent-surface)] text-[var(--accent-primary)] border border-[var(--accent-primary)] border-opacity-10">
+                                    {item.type}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2 text-[12px] text-[var(--text-muted)]">
+                                  <Clock size={12} className="text-[var(--text-muted)]" />
+                                  {new Date(item.started_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-4">
+                                <div className="text-right hidden sm:block">
+                                  <div className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)] mb-1">Score</div>
+                                  <div className="text-xl font-mono font-bold" style={{ color: getScoreColor(item.score) }}>
+                                    {item.score}%
+                                  </div>
+                                </div>
+                                <div
+                                  className="w-12 h-12 rounded-xl flex items-center justify-center font-mono font-bold text-lg transition-transform group-hover/card:scale-110"
+                                  style={{ border: `1px solid ${getScoreColor(item.score)}`, color: getScoreColor(item.score), background: getScoreBg(item.score) }}
+                                >
+                                  {getLetterGrade(item.score)}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 ))}
