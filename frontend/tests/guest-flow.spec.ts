@@ -57,12 +57,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
     await expect(page.getByText('Explain your own contribution more clearly.')).toBeVisible();
     await expectReleased(page);
-    await expect(page.getByRole('img', { name: 'Overall score: 7.5 out of 10' })).toBeVisible();
+    await expect(page.getByLabel('Overall score: 7.5 out of 10')).toBeVisible();
     await expect.poll(() => page.locator('audio').evaluate(audio => (audio as HTMLAudioElement).readyState)).toBeGreaterThan(0);
     await page.screenshot({ path: `test-results/feedback-${colorScheme}.png`, fullPage: true });
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download PDF' }).click();
-    expect((await download).suggestedFilename()).toBe('mock_interview_scorecard.pdf');
+    expect((await download).suggestedFilename()).toBe('interviewpilot-feedback.pdf');
     expect(errors).toEqual([]);
   });
 }
