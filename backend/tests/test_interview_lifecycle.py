@@ -104,6 +104,27 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
         await task
         self.assertIn("Last flushed words", interview.evaluator.generate_scorecard.call_args.args[0])
 
+    async def test_unresponsive_final_turn_cannot_hold_end_forever(self):
+        ws, task, sid = await self.start()
+        self.live.send_client_content.side_effect = None
+        ws.command(type="end")
+        result = await asyncio.wait_for(ws.output.get(), 2)
+        await asyncio.wait_for(task, 1)
+        self.assertEqual(result["type"], "scorecard")
+        self.assertIsNone(session_store.get(sid))
+        self.context.__aexit__.assert_awaited_once()
+
+    async def test_upstream_input_failure_is_actionable_and_releases_session(self):
+        ws, task, sid = await self.start()
+        self.live.send_realtime_input.side_effect = RuntimeError("synthetic upstream failure")
+        ws.input.put_nowait({"bytes": b"\x00\x00"})
+        result = await asyncio.wait_for(ws.output.get(), 1)
+        await asyncio.wait_for(task, 1)
+        self.assertEqual(result["code"], "session_failed")
+        self.assertTrue(ws.closed)
+        self.assertIsNone(session_store.get(sid))
+        self.context.__aexit__.assert_awaited_once()
+
     async def test_persistence_failure_does_not_lose_feedback(self):
         ws, task, sid = await self.start()
         interview.queries.save_scorecard.side_effect = RuntimeError("synthetic DB failure")

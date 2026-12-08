@@ -128,13 +128,13 @@ async def interview_ws(websocket: WebSocket):
 
                 # Force the AI to start speaking immediately
                 logger.info("Sending initial prompt to trigger AI greeting...")
-                await live_session.send_client_content(
+                await asyncio.wait_for(live_session.send_client_content(
                     turns=types.Content(
                         role="user",
                         parts=[types.Part(text="Hello, I am ready for my interview.")],
                     ),
                     turn_complete=True,
-                )
+                ), 5)
 
             if not session_data:
                 logger.warning("Session data missing, closing connection")
@@ -162,12 +162,12 @@ async def interview_ws(websocket: WebSocket):
 
                 if "bytes" in message:
                     try:
-                        await session_data["live_session"].send_realtime_input(
+                        await asyncio.wait_for(session_data["live_session"].send_realtime_input(
                             audio=types.Blob(data=message["bytes"], mime_type="audio/pcm;rate=16000")
-                        )
+                        ), 5)
                     except Exception as e:
                         logger.warning(f"Failed to send realtime input (session may be closed): {e}")
-                        break # Break the websocket loop if we can't send to Gemini
+                        raise
                 elif "text" in message:
                     data = json.loads(message["text"])
                     if data["type"] == "end":
@@ -182,9 +182,10 @@ async def interview_ws(websocket: WebSocket):
                         logger.info(f"Frontend sent 'client_turn_complete' for session: {session_id}")
                         session_data["last_turn_complete_time"] = time.time()
                         try:
-                            await session_data["live_session"].send_client_content(turn_complete=True)
+                            await asyncio.wait_for(session_data["live_session"].send_client_content(turn_complete=True), 5)
                         except Exception as e:
                             logger.error(f"Failed to send end_of_turn to Gemini: {e}")
+                            raise
     
     except WebSocketDisconnect:
         # Don't delete the session on disconnect to allow reconnection
