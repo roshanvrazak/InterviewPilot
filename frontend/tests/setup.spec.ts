@@ -145,6 +145,7 @@ test('failed capture rolls back audio and Retry starts once with the same draft'
   expect(starts).toHaveLength(1);
   expect(JSON.parse(starts[0])).toMatchObject({ role_id: 'product_manager', difficulty: 'Easy', job_description: 'Lead a product launch' });
   await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page.getByRole('button', { name: 'Leave interview', exact: true }).click();
   await expectReleased(page);
   await expect(page.getByLabel('JOB DESCRIPTION', { exact: true })).toHaveValue('Lead a product launch');
 });
@@ -161,7 +162,7 @@ test('server start error releases capture and playback, then Back preserves sett
   await page.getByRole('button', { name: 'Check microphone', exact: true }).click();
   await expect(page.getByText('Microphone detected', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Start interview', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Could not start the interview');
+  await expect(page.getByRole('alert')).toContainText('Server error: Synthetic unavailable service');
   await expectReleased(page);
   await page.getByRole('button', { name: 'Back to setup', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Hard', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -210,6 +211,7 @@ test('navigation cancels pending real acquisition in both check and interview', 
   await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.releaseMedia.length)).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page.getByRole('button', { name: 'Leave interview', exact: true }).click();
   await page.evaluate(() => { window.holdMedia = false; window.releaseMedia.splice(0).forEach(release => release()); });
   await expectReleased(page);
   expect(service.messages).toHaveLength(0);

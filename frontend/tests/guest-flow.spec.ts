@@ -47,8 +47,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       gap_analysis: [], tailored_tips: ['Describe the outcome of your work.'],
     };
     if (colorScheme === 'light') service.feedbackOnEnd(feedback);
-    page.on('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'End interview', exact: true }).click();
+    await page.getByRole('button', { name: 'End and prepare feedback', exact: true }).click();
     if (colorScheme === 'dark') {
       await expect.poll(() => service.messages.some(message => typeof message === 'string' && JSON.parse(message).type === 'end')).toBe(true);
       await page.screenshot({ path: 'test-results/awaiting-feedback.png' });

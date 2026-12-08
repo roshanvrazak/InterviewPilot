@@ -178,8 +178,8 @@ test('guest practice receives speech and completes without account prompts', asy
   expect(accountRequests).toBe(0);
   service.feedbackOnEnd({ overall_score: 7.5, summary: 'Use a specific example.',
     categories: {}, gap_analysis: [], tailored_tips: [] });
-  page.on('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'End interview', exact: true }).click();
+  await page.getByRole('button', { name: 'End and prepare feedback', exact: true }).click();
   await expect(page.getByText('Use a specific example.')).toBeVisible();
   await expect(page.getByLabel('Email', { exact: true })).toHaveCount(0);
   expect(accountRequests).toBe(0);

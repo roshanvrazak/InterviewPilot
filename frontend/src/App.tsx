@@ -7,6 +7,7 @@ import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
+import { ConfirmDialog } from './components/ConfirmDialog';
 
 export type WorkspacePage = 'home' | 'interview' | 'mic-check' | 'scorecard' | 'auth' | 'dashboard';
 
@@ -20,11 +21,22 @@ function MainApp() {
 
   // Single internal-navigation seam. The recovery slice will attach its
   // active-practice confirmation/lifecycle owner here.
-  const navigateTo = (destination: WorkspacePage) => setPage(destination);
+  const [pendingNavigation, setPendingNavigation] = useState<{ destination: WorkspacePage; signOut?: boolean } | null>(null);
+  const [practiceGuarded, setPracticeGuarded] = useState(false);
+  const navigateTo = (destination: WorkspacePage, signOut = false) => {
+    if (page === 'interview' && practiceGuarded) { setPendingNavigation({ destination, signOut }); return; }
+    if (signOut) logout();
+    setPage(destination);
+  };
   const practiceActive = ['home', 'mic-check', 'interview', 'scorecard'].includes(page);
 
   return (
     <div className="workspace">
+      {pendingNavigation && <ConfirmDialog title="Leave this Practice Interview?" confirmLabel="Leave interview"
+        onCancel={() => setPendingNavigation(null)} onConfirm={() => {
+          if (pendingNavigation.signOut) logout();
+          setPage(pendingNavigation.destination); setPendingNavigation(null);
+        }}>Leaving stops your microphone and disconnects practice. Feedback will not be prepared. Your setup is kept.</ConfirmDialog>}
       <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="workspace-header">
         <div className="workspace-bar">
@@ -37,7 +49,7 @@ function MainApp() {
           </nav>
           <div className="workspace-actions">
             {isAuthenticated ? (
-              <button className="nav-control" onClick={() => { logout(); navigateTo('home'); }}>Sign out</button>
+              <button className="nav-control" onClick={() => navigateTo('home', true)}>Sign out</button>
             ) : (
               <button className="nav-control" aria-current={page === 'auth' ? 'page' : undefined} onClick={() => navigateTo('auth')}>Sign in</button>
             )}
@@ -57,7 +69,7 @@ function MainApp() {
           <HomePage draft={draft} onChange={change => setDraft(previous => ({ ...previous, ...change }))} onContinue={() => setPage('mic-check')} />
         </>}
         {page === 'mic-check' && <MicCheckPage roleId={roleId} difficulty={difficulty} jobDescription={jobDescription} selectedVoice={selectedVoice} onStartInterview={() => setPage('interview')} onBack={() => navigateTo('home')} />}
-        {page === 'interview' && <InterviewPage roleId={roleId} difficulty={difficulty} jobDescription={jobDescription} selectedVoice={selectedVoice} onBack={() => navigateTo('home')} onScorecard={data => { setScorecard(data); setPage('scorecard'); }} />}
+        {page === 'interview' && <InterviewPage roleId={roleId} difficulty={difficulty} jobDescription={jobDescription} selectedVoice={selectedVoice} onGuardChange={setPracticeGuarded} onBack={() => navigateTo('home')} onScorecard={data => { setPendingNavigation(null); setPracticeGuarded(false); setScorecard(data); setPage('scorecard'); }} />}
         {page === 'scorecard' && <ScorecardPage scorecard={scorecard} onRestart={() => navigateTo('home')} />}
         {page === 'auth' && <AuthPage onLoginSuccess={() => navigateTo('home')} onReturnToPractice={() => navigateTo('home')} />}
         {page === 'dashboard' && (isAuthenticated
