@@ -20,7 +20,7 @@ export function useWebSocket(onAudio: (data: ArrayBuffer) => void, onJson: (msg:
   }, [onAudio, onJson]);
 
   const connect = useCallback((url: string) => {
-    if (wsRef.current && [WebSocket.OPEN, WebSocket.CONNECTING].includes(wsRef.current.readyState)) return;
+    if (wsRef.current?.readyState === WebSocket.OPEN || wsRef.current?.readyState === WebSocket.CONNECTING) return;
     
     urlRef.current = url;
     const ws = new WebSocket(url);
