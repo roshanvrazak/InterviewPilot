@@ -1,6 +1,7 @@
 import React from 'react';
 import { RoleCard } from '../components/RoleCard';
 import { JDInput } from '../components/JDInput';
+import { RecentPractice } from '../components/RecentPractice';
 
 export const roles = [
   { id: 'software_engineer', name: 'Software Engineer', description: 'General technical interview focusing on coding and system design.', type: 'Mixed', icon: '01' },
@@ -60,6 +61,6 @@ export const HomePage: React.FC<HomePageProps> = ({ draft, onChange, onContinue 
     <p style={{ color: 'var(--text-secondary)' }}>Next, check your microphone and review your choices before starting.</p>
     <button className="btn-primary" disabled={!draft.roleId} onClick={onContinue}>Check microphone</button>
     {!draft.roleId && <p className="text-sm">Choose a role to continue.</p>}
-    {/* Recent activity is owned by the Progress slice; keep it outside setup. */}
+    <RecentPractice />
   </div>
 );

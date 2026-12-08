@@ -52,6 +52,29 @@ actual PCM delivery, transcript events, Finish answer wire message, feedback and
 a static reduced-motion canvas. Synthetic screenshots/traces stay in ignored
 `test-results/`; inspect screenshots as well as passing assertions.
 
+## Progress and recent practice
+
+Run the ticket-12 slice on its isolated port:
+
+```sh
+PLAYWRIGHT_PORT=3112 npm test -- tests/progress.spec.ts --workers=2
+```
+
+These tests sign in through the real form and override only the existing HTTP
+endpoints. History fixtures use `role_name`, `interview_type`, `started_at`,
+`status` and `overall_score`. The database default `active` means incomplete
+history, not proof of a currently live interview. Only completed rows display
+available scores. Analytics' `total_interviews` counts completed interviews;
+scores remain on the persisted 0–10 scale, including numeric zero. No completed
+interviews means no average, not a fabricated zero score.
+
+Coverage includes Practice's three most recent rows, full Progress history,
+empty/loading/error/retry states, independent endpoint availability, malformed
+data, expired sign-in without navigation, pending responses after logout/account
+change, guest privacy, keyboard controls, axe, both themes and four viewport
+widths with reduced motion. No historical report, trend or recording-detail
+capability is implied. Screenshots are synthetic and stay in `test-results/`.
+
 ## Design contract
 
 The shell's job is to orient a Candidate and get them into practice, not advertise.
