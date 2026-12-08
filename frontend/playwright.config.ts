@@ -29,6 +29,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
+    // A missing WS fixture must fail closed on our isolated backend port,
+    // never touch another application's localhost:8000 service.
+    env: { VITE_WS_URL: 'ws://127.0.0.1:8119/ws/interview' },
     command: `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,

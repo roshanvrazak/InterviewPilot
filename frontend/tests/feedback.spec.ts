@@ -5,7 +5,6 @@ import AxeBuilder from '@axe-core/playwright';
 import { readFile } from 'node:fs/promises';
 
 async function finish(page: Page, service: Awaited<ReturnType<typeof mockServices>>, jobDescription = '') {
-  page.on('dialog', dialog => dialog.accept());
   await page.goto('/');
   await page.getByRole('button', { name: /Software Engineer/ }).click();
   if (jobDescription) await page.getByLabel('JOB DESCRIPTION', { exact: true }).fill(jobDescription);
@@ -15,8 +14,7 @@ async function finish(page: Page, service: Awaited<ReturnType<typeof mockService
   await expect(page.getByText('Listening — microphone on', { exact: true })).toBeVisible();
   await expect.poll(() => service.messages.filter(message => Buffer.isBuffer(message)).length).toBeGreaterThan(3);
   await page.getByRole('button', { name: 'End interview', exact: true }).click();
-  const confirmation = page.getByRole('dialog');
-  if (await confirmation.isVisible()) await confirmation.getByRole('button', { name: 'End interview', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'End and prepare feedback', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Practice feedback', exact: true })).toBeVisible();
 }
 

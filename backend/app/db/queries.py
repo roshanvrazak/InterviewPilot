@@ -29,16 +29,17 @@ async def record_transcript(session_id: str, speaker: str, content: str, timesta
 async def save_scorecard(session_id: str, overall_score: float, scorecard_json: dict):
     pool = await db_manager.connect()
     async with pool.acquire() as conn:
-        await conn.execute(
-            """
-            INSERT INTO scorecards (session_id, overall_score, scorecard_json)
-            VALUES ($1, $2, $3)
-            """,
-            session_id, overall_score, json.dumps(scorecard_json)
-        )
-        await conn.execute(
-            """
-            UPDATE interview_sessions SET status = 'completed', ended_at = NOW() WHERE id = $1
-            """,
-            session_id
-        )
+        async with conn.transaction():
+            await conn.execute(
+                """
+                INSERT INTO scorecards (session_id, overall_score, scorecard_json)
+                VALUES ($1, $2, $3)
+                """,
+                session_id, overall_score, json.dumps(scorecard_json)
+            )
+            await conn.execute(
+                """
+                UPDATE interview_sessions SET status = 'completed', ended_at = NOW() WHERE id = $1
+                """,
+                session_id
+            )

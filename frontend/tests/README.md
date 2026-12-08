@@ -180,6 +180,26 @@ stops queued speech on disconnect and gates outgoing PCM/Finish on active
 connection, without introducing another retry/session owner. `interrupted` stops
 queued playback if sent, but this slice does not change the backend relay.
 
+## Recovery and safe exits (#9)
+
+`recovery.spec.ts` exercises explicit session resume (never a second Start),
+handshake-gated PCM, capped retry, expired-session failure, End confirmation,
+evaluation failure, closed preparation connection, feedback without a recorder,
+native beforeunload protection and guarded workspace navigation. Native dialogs
+trap Tab, support Escape/focus return, and are checked with axe and narrow/light/
+dark/reduced-motion layouts. Existing setup/account/guest tests now confirm the
+new in-app destructive actions rather than accepting `window.confirm`.
+
+Run with `PLAYWRIGHT_PORT=3109 npm test -- --workers=2`.
+Fixtures prove browser behavior, not backend evaluation: the separate
+`backend/tests/test_interview_lifecycle.py` suite exercises that owner, including
+a real isolated-port 8119 transport smoke with fake external services.
+
+Feedback handoff carries `hadJobDescription`, `historySaved` (database persistence
+only), optional Candidate microphone `audioBlob`, and legacy unaligned `segments`.
+It waits at most one second for native recorder flush; recording is never a
+prerequisite for feedback. There is no evaluation retry or historical-detail API.
+
 ## Improvement-first feedback (#10)
 
 Run: `PLAYWRIGHT_PORT=3110 npm test -- feedback.spec.ts guest-flow.spec.ts --workers=2`.
