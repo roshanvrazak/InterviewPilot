@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useState } from 'react';
+import React, { useRef, useState } from 'react';
 
 interface ScorecardPageProps {
   scorecard: any;
@@ -35,14 +35,14 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
   };
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const audioUrl = useMemo(() => {
-    if (scorecard?.audioBlob) return URL.createObjectURL(scorecard.audioBlob);
-    return null;
-  }, [scorecard?.audioBlob]);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
 
   React.useEffect(() => {
-    return () => { if (audioUrl) URL.revokeObjectURL(audioUrl); };
-  }, [audioUrl]);
+    if (!scorecard?.audioBlob) { setAudioUrl(null); return; }
+    const url = URL.createObjectURL(scorecard.audioBlob);
+    setAudioUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [scorecard?.audioBlob]);
 
   if (!scorecard) return null;
 
@@ -60,14 +60,6 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
     <div className="max-w-3xl mx-auto py-8 sm:py-12 px-4 sm:px-6">
       {/* Score Header */}
       <div className="surface-elevated rounded-3xl p-8 sm:p-12 text-center relative overflow-hidden animate-fade-in-up mb-8 border border-[var(--border-subtle)]">
-        {/* Cinematic Aura Background */}
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden" aria-hidden="true">
-          <div className="absolute w-[300px] h-[300px] rounded-full opacity-20 blur-[100px] animate-pulse" 
-            style={{ background: 'var(--accent-primary)', top: '10%', left: '20%' }} />
-          <div className="absolute w-[250px] h-[250px] rounded-full opacity-10 blur-[80px] animate-pulse" 
-            style={{ background: 'var(--accent-secondary)', bottom: '10%', right: '20%', animationDelay: '1s' }} />
-        </div>
-
         <div className="relative z-10">
           <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.3em] mb-10 opacity-70" style={{ color: 'var(--accent-primary)' }}>
             Performance Report
@@ -76,11 +68,7 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
           {/* Centered Large Radial Score */}
           <div className="flex flex-col items-center justify-center mb-10">
             <div className="relative inline-flex items-center justify-center group" role="img" aria-label={`Overall score: ${scorecard.overall_score} out of 10`}>
-              {/* Outer Glow Ring */}
-              <div className="absolute inset-0 rounded-full blur-xl opacity-20 group-hover:opacity-40 transition-opacity duration-700"
-                style={{ background: 'var(--accent-primary)' }} />
-              
-              <svg className="w-48 h-48 sm:w-56 sm:h-56 transform -rotate-90 relative z-10">
+              <svg className="w-32 h-32 transform -rotate-90 relative z-10">
                 <circle cx="50%" cy="50%" r="45%" strokeWidth="1" fill="transparent" style={{ stroke: 'var(--border-subtle)' }} strokeDasharray="4 4" />
                 <circle cx="50%" cy="50%" r="45%" strokeWidth="8" fill="transparent"
                   strokeDasharray={565} strokeDashoffset={565 - (565 * scorecard.overall_score) / 10}
@@ -89,7 +77,7 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
               </svg>
               
               <div className="absolute inset-0 flex flex-col items-center justify-center z-20">
-                <span className="text-6xl sm:text-7xl font-black tracking-tighter" style={{ color: 'var(--text-primary)' }}>{scorecard.overall_score}</span>
+                <span className="text-4xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>{scorecard.overall_score}</span>
                 <span className="text-[12px] font-bold uppercase tracking-[0.2em] mt-1 opacity-50" style={{ color: 'var(--text-muted)' }}>Score</span>
               </div>
             </div>
