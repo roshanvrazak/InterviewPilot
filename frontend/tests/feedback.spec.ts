@@ -168,6 +168,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('button', { name: 'Practice again' })).toBeEnabled();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      await page.getByRole('banner').scrollIntoViewIfNeeded();
       await page.screenshot({ path: `test-results/feedback-${width}-${colorScheme}.png`, fullPage: true });
       expect(errors).toEqual([]);
     });
