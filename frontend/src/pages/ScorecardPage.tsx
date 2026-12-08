@@ -1,4 +1,5 @@
 import React, { useRef, useMemo, useState } from 'react';
+import { Terminal, Download, RotateCcw, ShieldCheck, AlertTriangle, Info } from 'lucide-react';
 
 interface ScorecardPageProps {
   scorecard: any;
@@ -21,14 +22,14 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'mock_interview_scorecard.pdf';
+      a.download = 'performance_diagnostic_report.pdf';
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
     } catch (error) {
       console.error("Download error:", error);
-      alert("Failed to download PDF.");
+      alert("Failed to download diagnostic report.");
     } finally {
       setIsDownloading(false);
     }
@@ -124,7 +125,7 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
           </div>
         </div>
 
-        {/* Audio */}
+        {/* Audio Interface */}
         {audioUrl && (
           <div className="mt-10 p-5 rounded-2xl relative z-10 border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/30 backdrop-blur-md">
             <div className="text-[10px] font-bold uppercase tracking-[0.2em] mb-4 flex items-center justify-center gap-2 opacity-50">
@@ -136,7 +137,7 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
         )}
       </div>
 
-      {/* Categories */}
+      {/* Category Diagnostics */}
       {scorecard.categories && (
         <div className="animate-fade-in-up delay-1 mb-12">
           <div className="flex items-center justify-between mb-6 px-1">
@@ -209,17 +210,15 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
       {/* Gap Analysis + Tips */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6 animate-fade-in-up delay-2">
         {scorecard.gap_analysis && (
-          <div className="rounded-2xl p-5" style={{ backgroundColor: 'var(--danger-surface)', border: '1px solid var(--danger-surface)' }}>
-            <h3 className="font-semibold mb-3 flex items-center gap-2 text-[13px]" style={{ color: 'var(--danger)' }}>
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-              </svg>
-              Areas to Improve
+          <div className="border border-[var(--danger)] bg-black p-6">
+            <h3 className="font-bold mb-6 flex items-center gap-3 text-[11px] text-[var(--danger)] uppercase tracking-widest">
+              <AlertTriangle size={16} />
+              Areas_To_Improve
             </h3>
-            <ul className="space-y-2.5">
+            <ul className="space-y-4">
               {scorecard.gap_analysis.map((gap: string, i: number) => (
-                <li key={i} className="flex gap-2.5 text-[13px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  <span className="mt-1.5 w-1 h-1 rounded-full flex-shrink-0" style={{ background: 'var(--danger)' }} aria-hidden="true" />
+                <li key={i} className="flex gap-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <span className="text-[var(--danger)] shrink-0 mt-0.5">!</span>
                   {gap}
                 </li>
               ))}
@@ -228,17 +227,15 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
         )}
 
         {scorecard.tailored_tips && (
-          <div className="rounded-2xl p-5" style={{ backgroundColor: 'var(--success-surface)', border: '1px solid var(--success-surface)' }}>
-            <h3 className="font-semibold mb-3 flex items-center gap-2 text-[13px]" style={{ color: 'var(--success)' }}>
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                <path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM15.657 5.757a1 1 0 00-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1zM5.05 6.464A1 1 0 106.464 5.05l-.707-.707a1 1 0 00-1.414 1.414l.707.707zM5 10a1 1 0 01-1 1H3a1 1 0 110-2h1a1 1 0 011 1zM8 16v-1h4v1a2 2 0 11-4 0zM12 14c.015-.34.208-.646.477-.859a4 4 0 10-4.954 0c.27.213.462.519.477.859h4.000z" />
-              </svg>
-              Tips
+          <div className="border border-[var(--success)] bg-black p-6">
+            <h3 className="font-bold mb-6 flex items-center gap-3 text-[11px] text-[var(--success)] uppercase tracking-widest">
+              <ShieldCheck size={16} />
+              Recommended_Optimizations
             </h3>
-            <ul className="space-y-2.5">
+            <ul className="space-y-4">
               {scorecard.tailored_tips.map((tip: string, i: number) => (
-                <li key={i} className="flex gap-2.5 text-[13px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  <span className="mt-1.5 w-1 h-1 rounded-full flex-shrink-0" style={{ background: 'var(--success)' }} aria-hidden="true" />
+                <li key={i} className="flex gap-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <span className="text-[var(--success)] shrink-0 mt-0.5">+</span>
                   {tip}
                 </li>
               ))}
@@ -247,12 +244,12 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
         )}
       </div>
 
-      {/* Actions */}
-      <div className="flex flex-col sm:flex-row gap-3 animate-fade-in-up delay-3">
+      {/* Global Actions */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <button
           onClick={handleDownloadPDF}
           disabled={isDownloading}
-          className="btn-secondary flex-1 py-3.5 rounded-xl text-[14px] flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+          className="flex items-center justify-center gap-3 py-4 border border-[var(--border-primary)] text-sm font-bold uppercase tracking-[0.2em] text-[var(--border-primary)] hover:bg-[var(--border-primary)] hover:text-black disabled:opacity-50 transition-all cursor-pointer"
         >
           {isDownloading ? (
             <div className="flex items-center gap-2">
@@ -265,18 +262,17 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
             </div>
           ) : (
             <>
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              Download PDF
+              <Download size={18} />
+              <span>[ EXPORT_DIAGNOSTICS_PDF ]</span>
             </>
           )}
         </button>
-        <button onClick={onRestart} className="btn-primary flex-1 py-3.5 rounded-xl text-[14px] flex items-center justify-center gap-2 cursor-pointer">
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          Try Again
+        <button 
+           onClick={onRestart} 
+           className="flex items-center justify-center gap-3 py-4 bg-[var(--border-primary)] text-black text-sm font-bold uppercase tracking-[0.2em] hover:bg-white transition-all cursor-pointer"
+        >
+          <RotateCcw size={18} />
+          <span>[ INITIALIZE_NEW_SESSION ]</span>
         </button>
       </div>
     </div>
