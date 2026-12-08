@@ -92,7 +92,11 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
   }, [audioBlob, segments, receivedScorecard, onScorecard, hasReportedScorecard]);
 
   const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/interview';
-  const { connect, send, connected, disconnect } = useWebSocket(onAudio, onJson);
+  const { connect, send, connected, disconnect } = useWebSocket(onAudio, onJson, () => {
+    if (status !== 'connecting') return false;
+    failStart.current('The interview connection closed before it was ready. Your setup is saved. Retry or go back.');
+    return true;
+  });
   const connectRef = useRef(connect);
   connectRef.current = connect;
   
@@ -121,6 +125,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
   // cannot connect after its asynchronous permission/worklet operation resolves.
   useEffect(() => {
     let cancelled = false;
+    disconnect(); // This is an explicit new attempt, not an old saved session.
     startSent.current = false;
     setStartError('');
     setStatus('connecting');

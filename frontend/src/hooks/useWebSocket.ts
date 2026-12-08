@@ -1,7 +1,7 @@
 // frontend/src/hooks/useWebSocket.ts
 import { useRef, useCallback, useState, useEffect } from 'react';
 
-export function useWebSocket(onAudio: (data: ArrayBuffer) => void, onJson: (msg: any) => void) {
+export function useWebSocket(onAudio: (data: ArrayBuffer) => void, onJson: (msg: any) => void, onClose?: () => boolean) {
   const wsRef = useRef<WebSocket | null>(null);
   const [connected, setConnected] = useState(false);
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
@@ -11,6 +11,8 @@ export function useWebSocket(onAudio: (data: ArrayBuffer) => void, onJson: (msg:
   // without triggering a socket reconnection
   const onAudioRef = useRef(onAudio);
   const onJsonRef = useRef(onJson);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     onAudioRef.current = onAudio;
@@ -18,7 +20,7 @@ export function useWebSocket(onAudio: (data: ArrayBuffer) => void, onJson: (msg:
   }, [onAudio, onJson]);
 
   const connect = useCallback((url: string) => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) return;
+    if (wsRef.current && [WebSocket.OPEN, WebSocket.CONNECTING].includes(wsRef.current.readyState)) return;
     
     urlRef.current = url;
     const ws = new WebSocket(url);
@@ -40,6 +42,9 @@ export function useWebSocket(onAudio: (data: ArrayBuffer) => void, onJson: (msg:
 
     ws.onclose = (event) => {
       setConnected(false);
+      // A failed initial start is retried explicitly with the saved draft,
+      // never by silently creating another connection in the background.
+      if (urlRef.current && onCloseRef.current?.()) return;
       
       // If closed with an error code (not 1000/1001), clear the session
       if (event.code > 1001) {

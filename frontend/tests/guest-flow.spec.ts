@@ -1,9 +1,11 @@
 import { test, expect } from './fixtures';
 import AxeBuilder from '@axe-core/playwright';
+import { observeMedia, expectReleased } from './media-observer';
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`retained guest microphone and service journey in ${colorScheme}`, async ({ page, service }) => {
     const errors: string[] = [];
+    await observeMedia(page);
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
@@ -52,9 +54,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
     if (colorScheme === 'dark') {
       await expect.poll(() => service.messages.some(message => typeof message === 'string' && JSON.parse(message).type === 'end')).toBe(true);
       await page.screenshot({ path: 'test-results/awaiting-feedback.png' });
+      await expectReleased(page);
       service.send({ type: 'scorecard', data: feedback });
     }
     await expect(page.getByText('Explain your own contribution more clearly.')).toBeVisible();
+    await expectReleased(page);
     await expect(page.getByRole('img', { name: 'Overall score: 7.5 out of 10' })).toBeVisible();
     await expect.poll(() => page.locator('audio').evaluate(audio => (audio as HTMLAudioElement).readyState)).toBeGreaterThan(0);
     await page.screenshot({ path: `test-results/feedback-${colorScheme}.png`, fullPage: true });

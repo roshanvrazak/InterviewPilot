@@ -11,7 +11,15 @@ export const JDInput: React.FC<JDInputProps> = ({ value, status, onJDChange, onS
   const [loading, setLoading] = useState(false);
   const request = useRef<AbortController | null>(null);
   const revision = useRef(0);
-  useEffect(() => () => { revision.current++; request.current?.abort(); }, []);
+  const statusCallback = useRef(onStatusChange);
+  statusCallback.current = onStatusChange;
+  useEffect(() => () => {
+    revision.current++;
+    if (request.current) {
+      request.current.abort();
+      statusCallback.current('Upload cancelled. Choose a file again or paste the text below.');
+    }
+  }, []);
 
   const cancel = () => {
     revision.current++;

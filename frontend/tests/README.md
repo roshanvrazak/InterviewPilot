@@ -66,3 +66,36 @@ feedback, account and Progress behavior remain with their dedicated tickets.
 `App.tsx` owns the single `navigateTo` seam. Recovery #9 should attach its active
 practice confirmation and resource lifecycle there, including account actions.
 No new router or backend lifecycle changes were introduced by the shell.
+# One-start setup (#7)
+
+Run in an isolated worktree: `PLAYWRIGHT_PORT=3107 npm test -- --workers=2`.
+The production path is role → difficulty → optional job description → microphone
+check → **Start interview**; there is no second start screen. App owns the draft,
+so Back, account/Progress navigation and recoverable retries retain it.
+
+`setup.spec.ts` and `setup-upload.spec.ts` cover the setup controls, all four roles
+and three difficulties, supported voice payloads, signed-in/guest continuity,
+PDF/DOCX success/pending/failure/manual fallback, stale response cancellation,
+real Chromium microphone denial/retry and native input levels, StrictMode single
+start, failed acquisition/connection cleanup, and responsive keyboard/axe checks.
+`media-observer.ts` observes native media streams and AudioContexts. The late
+acquisition test delays returning **real acquired media**, not a replacement
+stream; release assertions observe real track/context states. Permission tests
+use CDP `Browser.setPermission` scoped to the test's browserContextId.
+Guest completion also checks that owned media is released.
+
+Voice identifiers: the backend passes `voice_name` unchanged into
+`google.genai.types.PrebuiltVoiceConfig`. The existing default **Kore** is shown in
+[Google's Live guide](https://ai.google.dev/gemini-api/docs/live-guide#change-voice-and-language);
+**Kore** and **Puck** are explicitly listed in
+[Google's Live supported voices](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api/configure-language-voice#voices-supported).
+The existing 2.5 native-audio model uses the documented 30-preset voice family;
+no model/API migration is included. Removed unverified Aoife/Charli/Fenris UI
+options (the documented identifiers include Aoede/Fenrir, not those spellings).
+No previews or invented personality claims. This verifies documented IDs and wire
+configuration, not a paid/live-service audition.
+
+The JD request optionally honors `VITE_API_URL`; its default and multipart
+`POST /api/parse-jd` contract are unchanged. No other HTTP endpoints are migrated.
+Browser service fixtures never connect to the unrelated localhost:8000 service.
+
