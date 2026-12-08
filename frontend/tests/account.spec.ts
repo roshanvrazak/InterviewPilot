@@ -172,12 +172,10 @@ test('guest practice receives speech and completes without account prompts', asy
   await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await expect.poll(() => service.messages.some(message => Buffer.isBuffer(message) && message.length > 0)).toBe(true);
   service.send({ type: 'transcript', speaker: 'interviewer', text: 'Describe a useful project.' });
-  await page.getByRole('button', { name: 'Open transcript' }).click();
-  await expect(page.getByText('Describe a useful project.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Full transcript' }).getByText('Describe a useful project.')).toBeVisible();
   await expect(page.getByRole('heading', { name: /Sign in|Create account/ })).toHaveCount(0);
   await expect(page.getByLabel('Email', { exact: true })).toHaveCount(0);
   expect(accountRequests).toBe(0);
-  await page.getByRole('button', { name: 'Close transcript' }).click();
   service.feedbackOnEnd({ overall_score: 7.5, summary: 'Use a specific example.',
     categories: {}, gap_analysis: [], tailored_tips: [] });
   page.on('dialog', dialog => dialog.accept());

@@ -48,8 +48,9 @@ Tests may override individual HTTP routes after fixture installation.
 Shell tests cover theme initialization/override persistence, live system changes,
 keyboard skip navigation, guest and signed-in navigation, axe accessibility,
 reduced-motion and widths 320/768/1024/1440 in both themes. Guest journey checks
-actual PCM delivery, transcript events, Finish answer wire message, feedback and
-a static reduced-motion canvas. Synthetic screenshots/traces stay in ignored
+actual PCM delivery, transcript events, Finish answer wire message and feedback.
+The live indicator is now a compact static icon, with no animated canvas.
+Synthetic screenshots/traces stay in ignored
 `test-results/`; inspect screenshots as well as passing assertions.
 
 ## Progress and recent practice
@@ -142,3 +143,39 @@ Account success remains visible until the Candidate continues to Practice or use
 workspace navigation. Setup persistence and active-navigation confirmation belong to
 their shared App owners; these tests do not claim the pre-existing lifecycle or
 backend authentication implementation has been redesigned.
+
+## Readable live practice (#8)
+
+Run: `PLAYWRIGHT_PORT=3108 npm test -- live.spec.ts --workers=2`.
+
+The screen's job is following the conversation and controlling transmission:
+latest streamed AI interviewer speech stays visible, desktop transcript sits
+alongside it by default, and mobile uses a native modal transcript with explicit
+keyboard containment, Escape, close and trigger focus return. Distraction-free
+mode hides the desktop panel, not the speech or transcript access. Reuse existing
+warm-neutral/teal tokens in both themes; reject glowing orbs, fake question counts,
+and inferred question/category alignment.
+
+`live.spec.ts` uses actual native capture/playback and controlled WS events:
+source completion (not `turn_complete`) ends speaking; buffered chunks stay
+speaking until drained. Raw transcript chunks concatenate verbatim, including
+spaces supplied by the service. `turn_complete` separates the next turn;
+restored history coalesces adjacent same-speaker chunks by the same rule. History
+has no turn-boundary metadata, so no additional boundaries are invented.
+Transcript text is deliberately not an ARIA live region; concise audio statuses
+are announced instead. Auto-scroll follows only while already near the tail.
+
+Tests check outbound PCM silence during mute and resumption without another
+capture/start, keyboard Finish answer without End, disconnected/non-listening
+state, restored speaker grouping, scroll preservation, reversible focus mode,
+empty/delayed speech, modal keyboard focus and axe. Both themes at
+320/768/1024/1440px use reduced motion and synthetic screenshots. Short bounded
+observation windows test the *absence* of outbound audio; they do not synchronize
+server transcript delivery.
+
+Lifecycle remains deliberately separate: #9 owns End confirmation, reconnect,
+expired-session handling, safe exit and backend finalization; #10 owns feedback
+and optional recordings. Existing End behavior is retained. The current page
+stops queued speech on disconnect and gates outgoing PCM/Finish on active
+connection, without introducing another retry/session owner. `interrupted` stops
+queued playback if sent, but this slice does not change the backend relay.
