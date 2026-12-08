@@ -4,6 +4,8 @@ import { isScore, useProgress, type PracticeHistory } from '../data/progress';
 
 function practiceStatus(status: string | null) {
   if (status === 'completed') return 'Completed';
+  // The persisted default "active" does not prove a practice connection is still live.
+  if (status === 'active') return 'Incomplete';
   if (status === 'in_progress') return 'In progress';
   if (!status) return 'Status unavailable';
   return status.replaceAll('_', ' ').replace(/^./, character => character.toUpperCase());

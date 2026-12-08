@@ -26,16 +26,20 @@ export const isScore = (value: unknown): value is number =>
 
 function parseHistory(value: unknown): PracticeHistory[] {
   if (!Array.isArray(value)) throw new Error('Invalid history');
-  return value.map(item => {
-    if (!item || typeof item !== 'object' || typeof item.id !== 'string') throw new Error('Invalid history');
-    const text = (field: string) => typeof item[field] === 'string' ? item[field] : null;
+  return value.map((item: unknown) => {
+    if (!item || typeof item !== 'object' || !('id' in item) || typeof item.id !== 'string') throw new Error('Invalid history');
+    const text = (field: string) => {
+      const value: unknown = Reflect.get(item, field);
+      return typeof value === 'string' ? value : null;
+    };
+    const score: unknown = Reflect.get(item, 'overall_score');
     return {
       id: item.id,
       role_name: text('role_name'),
       interview_type: text('interview_type'),
       started_at: text('started_at'),
       status: text('status'),
-      overall_score: isScore(item.overall_score) ? item.overall_score : null,
+      overall_score: isScore(score) ? score : null,
     };
   });
 }
@@ -93,9 +97,7 @@ export function useProgress(token: string | null) {
   }, [token, attempt]);
 
   // Guard during render too: effects clean up only after the account-changing render.
-  const visible = state.token === token && token ? state : {
-    history: { status: 'loading' } as Resource<PracticeHistory[]>,
-    analytics: { status: 'loading' } as Resource<ProgressAnalytics>,
-  };
+  const visible: Pick<typeof state, 'history' | 'analytics'> = state.token === token && token
+    ? state : { history: { status: 'loading' }, analytics: { status: 'loading' } };
   return { ...visible, retry: () => setAttempt(value => value + 1) };
 }

@@ -33,7 +33,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onSelectRole, selectedVoice,
     <div>
       {/* Config Section */}
       <div className="max-w-4xl mx-auto px-4 sm:px-6">
-        <div className="mb-6"><RecentPractice /></div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8 animate-fade-in-up delay-3">
           {/* Difficulty */}
           <div className="surface-elevated rounded-2xl p-5">
@@ -95,6 +94,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onSelectRole, selectedVoice,
         </div>
 
         {/* Role Selection */}
+        <div className="mb-6"><RecentPractice /></div>
         <div className="mb-16 sm:mb-24 animate-fade-in-up delay-5">
           <div className="flex items-center gap-4 mb-5">
             <h2 className="text-lg sm:text-xl font-bold tracking-tight whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>
