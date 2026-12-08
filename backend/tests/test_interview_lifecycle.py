@@ -2,6 +2,9 @@
 import asyncio
 import json
 import unittest
+from fastapi import FastAPI
+import uvicorn
+from websockets.asyncio.client import connect
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from app.routers import interview
@@ -132,3 +135,29 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(session_store.get(sid))
         self.context.__aexit__.assert_awaited_once()
         interview.evaluator.generate_scorecard.assert_not_awaited()
+
+    async def test_real_websocket_smoke_on_isolated_8119(self):
+        app = FastAPI()
+        app.include_router(interview.router)
+        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8119, log_level="error", lifespan="off"))
+        serving = asyncio.create_task(server.serve())
+        try:
+            for _ in range(100):
+                if server.started:
+                    break
+                if serving.done():
+                    await serving
+                await asyncio.sleep(.01)
+            async with connect("ws://127.0.0.1:8119/ws/interview", open_timeout=2) as ws:
+                await ws.send(json.dumps({"type": "start", "role_id": "software_engineer"}))
+                ack = json.loads(await asyncio.wait_for(ws.recv(), 2))
+                self.assertEqual(ack["type"], "session_id")
+                await ws.send(json.dumps({"type": "end"}))
+                result = json.loads(await asyncio.wait_for(ws.recv(), 2))
+                self.assertEqual(result["data"]["overall_score"], 7.5)
+                self.assertTrue(result["history_saved"])
+                await asyncio.wait_for(ws.wait_closed(), 2)
+                self.assertIsNone(session_store.get(ack["session_id"]))
+        finally:
+            server.should_exit = True
+            await asyncio.wait_for(serving, 3)

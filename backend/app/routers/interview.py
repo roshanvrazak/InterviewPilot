@@ -82,12 +82,12 @@ async def interview_ws(websocket: WebSocket):
                 # Create DB session
                 db_session_id = None
                 try:
-                    db_session_id = await queries.create_session(
+                    db_session_id = await asyncio.wait_for(queries.create_session(
                         role_id, 
                         role_config["role_name"], 
                         role_config["interview_type"],
                         user_id
-                    )
+                    ), 10)
                 except Exception as e:
                     logger.error(f"DB Error creating session: {e}")
 
@@ -100,7 +100,8 @@ async def interview_ws(websocket: WebSocket):
                     logger.info("Successfully connected to Gemini Live session")
                 except Exception as genai_err:
                     logger.error(f"Gemini Connection Error: {genai_err}", exc_info=True)
-                    await websocket.send_json({"type": "error", "message": str(genai_err)})
+                    await websocket.send_json({"type": "error", "code": "upstream_unavailable",
+                                               "message": "The interviewer service is unavailable. Retry or review your setup."})
                     await websocket.close(code=1011)
                     return
                 
@@ -356,6 +357,4 @@ async def relay_gemini_to_browser(session_id: str):
             except Exception:
                 pass
         await dispose_session(session_id, session_data)
-    finally:
-        pass
 
