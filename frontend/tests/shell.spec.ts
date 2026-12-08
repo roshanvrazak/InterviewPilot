@@ -17,8 +17,8 @@ test('signed-in workspace still reaches account history through Progress', async
   void service;
   await page.goto('/');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.getByLabel('EMAIL', { exact: true }).fill('candidate@example.test');
-  await page.getByLabel('PASSWORD', { exact: true }).fill('synthetic-password');
+  await page.getByLabel('Email', { exact: true }).fill('candidate@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-password');
   await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Progress', exact: true }).click();

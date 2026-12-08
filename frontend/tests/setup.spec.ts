@@ -49,10 +49,11 @@ test('signed-in setup retains guest draft and sends the selected supported voice
   await page.getByRole('button', { name: /Frontend Developer/ }).click();
   await page.getByLabel('JOB DESCRIPTION', { exact: true }).fill('Keep my setup');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.getByLabel('EMAIL', { exact: true }).fill('candidate@example.test');
-  await page.getByLabel('PASSWORD', { exact: true }).fill('synthetic-password');
+  await page.getByLabel('Email', { exact: true }).fill('candidate@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-password');
   await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue to Practice', exact: true }).click();
   await expect(page.getByLabel('JOB DESCRIPTION', { exact: true })).toHaveValue('Keep my setup');
   await page.getByText('Optional voice settings', { exact: true }).click();
   await page.getByLabel('Interviewer voice', { exact: true }).selectOption('Puck');

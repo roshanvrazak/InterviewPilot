@@ -43,8 +43,7 @@ Tests may override individual HTTP routes after fixture installation.
   `node_modules/.cache/interviewpilot-media/`. The actual getUserMedia, AudioContext,
   AudioWorklet and MediaRecorder paths remain in use. Context grants microphone;
   denial tests should explicitly change browser permissions in an isolated context.
-- Guest flow currently retains the second start button. Setup slice #7 removes
-  it and updates the journey test; do not preserve redundant UX just for this test.
+- Guest flow enters practice with the single final Start interview action.
 
 Shell tests cover theme initialization/override persistence, live system changes,
 keyboard skip navigation, guest and signed-in navigation, axe accessibility,
@@ -66,7 +65,8 @@ feedback, account and Progress behavior remain with their dedicated tickets.
 `App.tsx` owns the single `navigateTo` seam. Recovery #9 should attach its active
 practice confirmation and resource lifecycle there, including account actions.
 No new router or backend lifecycle changes were introduced by the shell.
-# One-start setup (#7)
+
+## One-start setup (#7)
 
 Run in an isolated worktree: `PLAYWRIGHT_PORT=3107 npm test -- --workers=2`.
 The production path is role → difficulty → optional job description → microphone
@@ -99,3 +99,23 @@ The JD request optionally honors `VITE_API_URL`; its default and multipart
 `POST /api/parse-jd` contract are unchanged. No other HTTP endpoints are migrated.
 Browser service fixtures never connect to the unrelated localhost:8000 service.
 
+## Account checks (#11)
+
+`account.spec.ts` uses the real forms and synthetic HTTP responses to check native
+validation, login form encoding, registration JSON, independent pending/success/error
+feedback, duplicate prevention, failure retry, form switching and request cancellation.
+Registration retains the existing explicit sign-in step; it does not silently sign in.
+Failures retain email but clear passwords and never render service-provided details.
+The suite also checks guest live completion without account requests/prompts, sign-out,
+keyboard focus, axe and 320/768/1024/1440px light/dark reduced-motion layouts.
+
+Run on an isolated account-slice port with:
+
+```sh
+PLAYWRIGHT_PORT=3111 npm test -- tests/account.spec.ts --workers=2
+```
+
+Account success remains visible until the Candidate continues to Practice or uses
+workspace navigation. Setup persistence and active-navigation confirmation belong to
+their shared App owners; these tests do not claim the pre-existing lifecycle or
+backend authentication implementation has been redesigned.
