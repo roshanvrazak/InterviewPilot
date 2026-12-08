@@ -34,6 +34,11 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
             while True:
                 yield await self.responses.get()
         self.live = SimpleNamespace(receive=receive, send_client_content=AsyncMock(), send_realtime_input=AsyncMock())
+        async def finish_turn(**kwargs):
+            if "turns" not in kwargs:
+                await self.responses.put(SimpleNamespace(server_content=SimpleNamespace(
+                    model_turn=None, output_transcription=None, input_transcription=None, turn_complete=True)))
+        self.live.send_client_content.side_effect = finish_turn
         self.context = AsyncMock()
         self.context.__aenter__.return_value = self.live
         self.score = {"overall_score": 7.5, "summary": "Synthetic feedback"}
@@ -64,6 +69,8 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
         ws.command(type="end")
         ws.command(type="end")
         result = await asyncio.wait_for(ws.output.get(), 1)
+        if result["type"] == "turn_complete":
+            result = await asyncio.wait_for(ws.output.get(), 1)
         await asyncio.wait_for(task, 1)
         self.assertEqual(result["type"], "scorecard")
         self.assertEqual(result["data"]["overall_score"], 7.5)
@@ -82,11 +89,28 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["code"], "session_expired")
         interview.queries.create_session.assert_not_awaited()
 
+    async def test_end_drains_final_transcription_before_snapshot(self):
+        ws, task, sid = await self.start()
+        async def flush(**kwargs):
+            sc = SimpleNamespace(model_turn=None, output_transcription=None,
+                                 input_transcription=SimpleNamespace(text="Last flushed words"), turn_complete=True)
+            await self.responses.put(SimpleNamespace(server_content=sc))
+        self.live.send_client_content.side_effect = flush
+        ws.command(type="end")
+        while True:
+            result = await asyncio.wait_for(ws.output.get(), 5)
+            if result["type"] == "scorecard":
+                break
+        await task
+        self.assertIn("Last flushed words", interview.evaluator.generate_scorecard.call_args.args[0])
+
     async def test_persistence_failure_does_not_lose_feedback(self):
         ws, task, sid = await self.start()
         interview.queries.save_scorecard.side_effect = RuntimeError("synthetic DB failure")
         ws.command(type="end")
         result = await asyncio.wait_for(ws.output.get(), 1)
+        if result["type"] == "turn_complete":
+            result = await asyncio.wait_for(ws.output.get(), 1)
         await task
         self.assertEqual(result["type"], "scorecard")
         self.assertFalse(result["history_saved"])
@@ -98,6 +122,8 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
         interview.evaluator.generate_scorecard.side_effect = RuntimeError("synthetic evaluation failure")
         ws.command(type="end")
         result = await asyncio.wait_for(ws.output.get(), 1)
+        if result["type"] == "turn_complete":
+            result = await asyncio.wait_for(ws.output.get(), 1)
         await task
         self.assertEqual(result["code"], "evaluation_failed")
         interview.queries.save_scorecard.assert_not_awaited()
@@ -114,6 +140,7 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(session_store.get(sid))
         self.context.__aexit__.assert_awaited_once()
         interview.evaluator.generate_scorecard.assert_not_awaited()
+
     async def test_resume_history_and_old_socket_disconnect_do_not_detach_new_socket(self):
         old, old_task, sid = await self.start()
         new = Socket()
@@ -124,7 +151,10 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
         await old_task
         self.assertIs(session_store.get(sid)["websocket"], new)
         new.command(type="end")
-        self.assertEqual((await asyncio.wait_for(new.output.get(), 1))["type"], "scorecard")
+        result = await asyncio.wait_for(new.output.get(), 1)
+        if result["type"] == "turn_complete":
+            result = await asyncio.wait_for(new.output.get(), 1)
+        self.assertEqual(result["type"], "scorecard")
         await new_task
         interview.evaluator.generate_scorecard.assert_awaited_once()
 
@@ -154,6 +184,8 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(ack["type"], "session_id")
                 await ws.send(json.dumps({"type": "end"}))
                 result = json.loads(await asyncio.wait_for(ws.recv(), 2))
+                if result["type"] == "turn_complete":
+                    result = json.loads(await asyncio.wait_for(ws.recv(), 2))
                 self.assertEqual(result["data"]["overall_score"], 7.5)
                 self.assertTrue(result["history_saved"])
                 await asyncio.wait_for(ws.wait_closed(), 2)

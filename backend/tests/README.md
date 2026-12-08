@@ -13,7 +13,8 @@ persistence are replaced at their external service boundaries. Tests drive the
 real WebSocket handler and process-local store; one test additionally uses a real
 Uvicorn/WebSocket connection on isolated **8119** (must be available).
 
-End cancels/awaits the upstream relay, closes its context, drains bounded pending
+End requests the final turn with a bounded transcription flush, cancels/awaits
+the upstream relay, closes its context, drains bounded pending
 transcript writes, evaluates a transcript snapshot once (60-second limit), saves
 the raw score and completed status transactionally, and emits the existing
 `scorecard` event. `history_saved` reports database persistence separately; it

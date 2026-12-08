@@ -238,6 +238,15 @@ async def dispose_session(session_id, session_data):
 async def finalize_session(session_id, session_data):
     # The receive owner marks completed before any await: End can only win once.
     try:
+        # Give the upstream a bounded chance to flush its last transcription.
+        # The relay remains the sole transcript writer until the final turn
+        # boundary; an unresponsive service cannot hold End indefinitely.
+        session_data["final_turn"] = asyncio.Event()
+        try:
+            await asyncio.wait_for(session_data["live_session"].send_client_content(turn_complete=True), 2)
+            await asyncio.wait_for(session_data["final_turn"].wait(), 1)
+        except Exception:
+            pass
         await close_upstream(session_data)
         transcript = "\n".join(f"{row['speaker']}: {row['text']}" for row in session_data["transcript_history"])
         scorecard = await asyncio.wait_for(evaluator.generate_scorecard(transcript, session_data.get("job_description")), 60)
@@ -304,7 +313,7 @@ async def relay_gemini_to_browser(session_id: str):
                                 logger.info(f"AI response latency: {latency:.2f}ms")
                                 session_data["last_turn_complete_time"] = None # Reset so we only log once per turn
 
-                            if websocket:
+                            if websocket and not session_data["completed"]:
                                 try:
                                     await websocket.send_bytes(part.inline_data.data)
                                 except Exception as e:
@@ -339,6 +348,8 @@ async def relay_gemini_to_browser(session_id: str):
                             logger.debug(f"Could not send input transcript to websocket: {e}")
                     
                 if sc and getattr(sc, 'turn_complete', False):
+                    if session_data.get("final_turn"):
+                        session_data["final_turn"].set()
                     if websocket:
                         try:
                             await websocket.send_json({"type": "turn_complete"})
