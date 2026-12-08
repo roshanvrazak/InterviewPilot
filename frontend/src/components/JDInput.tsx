@@ -35,7 +35,7 @@ export const JDInput: React.FC<JDInputProps> = ({ onJDChange }) => {
   return (
     <div className="surface-elevated rounded-2xl p-5">
       <div className="flex items-center gap-2 mb-3">
-        <label className="text-[13px] font-semibold tracking-wide" style={{ color: 'var(--text-muted)' }}>
+        <label htmlFor="job-description" className="text-[13px] font-semibold tracking-wide" style={{ color: 'var(--text-muted)' }}>
           JOB DESCRIPTION
         </label>
         <span className="text-[11px] font-medium px-2 py-0.5 rounded-full" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)' }}>
@@ -44,6 +44,7 @@ export const JDInput: React.FC<JDInputProps> = ({ onJDChange }) => {
       </div>
 
       <textarea
+        id="job-description"
         className="w-full h-28 p-3.5 rounded-xl text-[14px] outline-none transition-all duration-200 mb-3 resize-none"
         style={{
           backgroundColor: 'var(--bg-secondary)',
@@ -64,20 +65,18 @@ export const JDInput: React.FC<JDInputProps> = ({ onJDChange }) => {
       />
 
       <div
-        className="flex items-center justify-between p-3 rounded-xl"
+        className="flex flex-wrap gap-3 items-center justify-between p-3 rounded-xl"
         style={{ backgroundColor: 'var(--bg-secondary)', border: '1.5px dashed var(--border-primary)' }}
       >
         <span className="text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
           Or upload a PDF / DOCX
         </span>
         <label
-          className="text-[12px] font-semibold px-3.5 py-1.5 rounded-lg cursor-pointer transition-all"
+          className="file-control text-[12px] font-semibold px-3.5 py-1.5 rounded-lg cursor-pointer transition-all"
           style={{ backgroundColor: 'var(--accent-surface)', color: 'var(--accent-primary)' }}
-          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent-primary)'; e.currentTarget.style.color = '#fff'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent-surface)'; e.currentTarget.style.color = 'var(--accent-primary)'; }}
         >
           Choose File
-          <input type="file" accept=".pdf,.docx" onChange={handleFileUpload} disabled={loading} className="hidden" />
+          <input type="file" accept=".pdf,.docx" onChange={handleFileUpload} disabled={loading} className="sr-only" />
         </label>
       </div>
 

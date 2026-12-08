@@ -66,7 +66,7 @@ app.include_router(dashboard.router)
 
 @app.get("/")
 async def root():
-    return {"message": "AI Mock Interviewer Backend is running"}
+    return {"message": "InterviewPilot Backend is running"}
 
 @app.get("/health/db")
 async def health_db():

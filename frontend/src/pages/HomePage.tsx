@@ -30,33 +30,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onSelectRole, selectedVoice,
 
   return (
     <div>
-      {/* Hero */}
-      <div className="pt-16 sm:pt-20 md:pt-28 pb-12 sm:pb-16 px-4 sm:px-6 max-w-3xl mx-auto text-center">
-        <div className="animate-fade-in-up">
-          <span
-            className="badge mb-5"
-            style={{ backgroundColor: 'var(--accent-surface)', color: 'var(--accent-primary)' }}
-          >
-            AI-Powered Interview Prep
-          </span>
-        </div>
-
-        <h1
-          className="text-[2rem] sm:text-[2.75rem] md:text-[3.25rem] font-extrabold tracking-tight leading-[1.1] mb-4 animate-fade-in-up delay-1"
-          style={{ color: 'var(--text-primary)' }}
-        >
-          Ace your next{' '}
-          <span className="text-gradient">interview</span>
-        </h1>
-
-        <p
-          className="text-[15px] sm:text-base max-w-lg mx-auto animate-fade-in-up delay-2 leading-relaxed"
-          style={{ color: 'var(--text-secondary)' }}
-        >
-          Practice with an AI interviewer that adapts to your role, difficulty, and job description.
-        </p>
-      </div>
-
       {/* Config Section */}
       <div className="max-w-4xl mx-auto px-4 sm:px-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8 animate-fade-in-up delay-3">
@@ -73,7 +46,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onSelectRole, selectedVoice,
                   className="flex-1 py-2 text-[13px] font-semibold rounded-lg transition-all cursor-pointer min-h-[40px]"
                   style={
                     difficulty === diff
-                      ? { backgroundColor: 'var(--accent-primary)', color: '#fff', boxShadow: '0 2px 8px var(--accent-glow)' }
+                      ? { backgroundColor: 'var(--accent-primary)', color: 'var(--text-on-accent)' }
                       : { color: 'var(--text-muted)', backgroundColor: 'transparent' }
                   }
                   aria-pressed={difficulty === diff}

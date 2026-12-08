@@ -1,0 +1,68 @@
+# Deterministic browser checks
+
+From `frontend/`:
+
+```sh
+npm ci
+npm test -- --workers=2
+npm run build
+```
+
+Tests start an isolated Vite server on **127.0.0.1:3106**, using strict-port mode
+and refusing to reuse an existing server. Set `PLAYWRIGHT_PORT` for another
+unoccupied port. Never reuse 3000/8000 (unrelated services).
+
+The test dependencies require Node 22.12+ (verified here with Node 26).
+The default Chromium executable is `/usr/bin/chromium`; override it with
+`PLAYWRIGHT_CHROMIUM_PATH` where needed. No backend, database, model credentials,
+paid service, or real voice recording is needed.
+
+## Shared seams
+
+Import `test` and `expect` from `./fixtures`. Request the `service` fixture to
+install HTTP and WebSocket routes **before** navigating. These intercept the
+existing service URLs, including currently hardcoded localhost URLs; they never
+connect to the real backend. New HTTP requests must get explicit fixture data.
+Tests may override individual HTTP routes after fixture installation.
+
+- Auth fixtures use synthetic accounts/tokens. Sign in through the real form.
+- History/analytics use the actual API contracts (empty by default).
+- Document upload returns synthetic text; PDF export returns a synthetic download
+  payload, not a PDF-rendering integration test.
+- `service.messages` captures outbound JSON strings and binary PCM buffers.
+- A real `start` message receives a synthetic `session_id`.
+- `service.send(event)`, `service.audio(Buffer)`, and `service.close()` drive
+  server events explicitly; no replacement WebSocket class/test-only UI routes.
+- `service.feedbackOnEnd(scorecard)` controls the result sent on `end`.
+  This baseline response is immediate, exercising the existing recorder/result
+  ordering. The guest test also sends a result after End is observed and the
+  ending screen is painted. Later lifecycle/feedback slices must cover missing
+  recordings and terminal failure; this fixture does **not** prove backend
+  finalization works.
+- Chromium receives generated, non-silent 48kHz mono WAV input from
+  `node_modules/.cache/interviewpilot-media/`. The actual getUserMedia, AudioContext,
+  AudioWorklet and MediaRecorder paths remain in use. Context grants microphone;
+  denial tests should explicitly change browser permissions in an isolated context.
+- Guest flow currently retains the second start button. Setup slice #7 removes
+  it and updates the journey test; do not preserve redundant UX just for this test.
+
+Shell tests cover theme initialization/override persistence, live system changes,
+keyboard skip navigation, guest and signed-in navigation, axe accessibility,
+reduced-motion and widths 320/768/1024/1440 in both themes. Guest journey checks
+actual PCM delivery, transcript events, Finish answer wire message, feedback and
+a static reduced-motion canvas. Synthetic screenshots/traces stay in ignored
+`test-results/`; inspect screenshots as well as passing assertions.
+
+## Design contract
+
+The shell's job is to orient a Candidate and get them into practice, not advertise.
+Use warm neutral surfaces, readable secondary text, restrained teal, shared
+`btn-primary`/`btn-secondary` states, and `aria-current` plus underline for active
+navigation. The narrow header wraps rather than hiding Practice/Progress behind
+a menu. Do not add fictional recent activity, metrics, or guest-history attachment.
+Global tokens and solid surfaces keep the incremental screens usable; live,
+feedback, account and Progress behavior remain with their dedicated tickets.
+
+`App.tsx` owns the single `navigateTo` seam. Recovery #9 should attach its active
+practice confirmation and resource lifecycle there, including account actions.
+No new router or backend lifecycle changes were introduced by the shell.

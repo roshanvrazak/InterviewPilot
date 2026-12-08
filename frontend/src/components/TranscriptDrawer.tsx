@@ -24,6 +24,7 @@ export const TranscriptDrawer: React.FC<TranscriptDrawerProps> = ({ isOpen, onCl
 
   return (
     <div 
+      hidden={!isOpen}
       className={`fixed right-0 top-0 h-screen w-full sm:w-80 md:w-96 glass-panel border-l border-[var(--border-primary)] z-50 transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
     >
       <div className="flex flex-col h-full">
@@ -53,12 +54,12 @@ export const TranscriptDrawer: React.FC<TranscriptDrawerProps> = ({ isOpen, onCl
                     ? 'text-[var(--text-muted)]'
                     : 'text-[var(--accent-primary)]'
                 }`}>
-                  {item.speaker === 'interviewer' ? 'Alex' : 'You'}
+                  {item.speaker === 'interviewer' ? 'AI interviewer' : 'Candidate'}
                 </span>
                 <div className={`p-3.5 rounded-2xl text-sm leading-relaxed ${
                   item.speaker.toLowerCase() === 'interviewer' 
                     ? 'bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] rounded-tl-sm' 
-                    : 'bg-[var(--accent-primary)] text-white rounded-tr-sm shadow-lg shadow-orange-500/10'
+                     : 'bg-[var(--accent-surface)] text-[var(--text-primary)] rounded-tr-sm'
                 }`}>
                   {item.text}
                 </div>

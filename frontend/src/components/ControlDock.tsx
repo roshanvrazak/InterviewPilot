@@ -17,23 +17,19 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   status
 }) => {
   return (
-    <div className="fixed bottom-6 md:bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-2 md:gap-3 px-4 md:px-6 py-3 md:py-4 glass-panel rounded-full shadow-2xl z-50 animate-fade-in-up">
+    <div className="flex flex-wrap justify-center items-center gap-3 p-4 surface mx-auto my-6 rounded-lg">
       {/* Status indicator if provided */}
       {status && (
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-black/5 dark:bg-white/5 rounded-full border border-black/5 dark:border-white/10 mr-1">
-          <div className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
-          <span className="text-[10px] font-bold text-zinc-600 dark:text-zinc-400 uppercase tracking-widest">{status}</span>
+        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5">
+          <span className="text-[12px] font-semibold" style={{ color: 'var(--text-secondary)' }}>{status}</span>
         </div>
       )}
 
       {/* Mic Toggle */}
       <button
         onClick={onToggleMute}
-        className={`p-2.5 md:p-3 rounded-full transition-all duration-200 ${
-          isMuted 
-            ? 'bg-red-500/10 text-red-500 hover:bg-red-500/20' 
-            : 'bg-black/5 dark:bg-white/10 text-zinc-700 dark:text-white hover:bg-black/10 dark:hover:bg-white/20'
-        }`}
+        className="btn-secondary"
+        aria-pressed={isMuted}
         title={isMuted ? "Unmute" : "Mute"}
         aria-label={isMuted ? "Unmute microphone" : "Mute microphone"}
       >
@@ -43,7 +39,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
       {/* Finish Answer - Primary Action */}
       <button
         onClick={onFinish}
-        className="p-3 md:p-4 rounded-full bg-orange-500 text-white hover:bg-orange-600 transition-all duration-200 shadow-lg shadow-orange-500/25 flex items-center justify-center group"
+        className="btn-primary flex items-center justify-center"
         title="Finish Answer"
         aria-label="Finish current answer"
       >
@@ -53,7 +49,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
       {/* End Interview */}
       <button
         onClick={onEnd}
-        className="p-2.5 md:p-3 rounded-full bg-black/5 dark:bg-white/10 text-zinc-700 dark:text-white hover:bg-red-500 hover:text-white transition-all duration-200"
+        className="btn-secondary"
         title="End Interview"
         aria-label="End interview"
       >

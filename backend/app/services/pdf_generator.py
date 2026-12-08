@@ -19,7 +19,7 @@ class PdfGeneratorService:
         normal_style = styles['Normal']
         
         Story = []
-        Story.append(Paragraph("AI Mock Interviewer - Scorecard Report", title_style))
+        Story.append(Paragraph("InterviewPilot - Practice Interview Feedback", title_style))
         Story.append(Spacer(1, 12))
         
         overall = scorecard_data.get('overall_score', 'N/A')
