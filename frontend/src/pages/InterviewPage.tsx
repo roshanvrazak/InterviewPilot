@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { AudioLines } from 'lucide-react';
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import { Terminal, Cpu, Activity } from 'lucide-react';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { useAudioCapture } from '../hooks/useAudioCapture';
 import { useAudioPlayback } from '../hooks/useAudioPlayback';
@@ -64,7 +64,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
           setSegments(s => [...s, { start, end: now }]);
         }
         currentSegmentRef.current = { start: now };
-        return appendTranscript(prev, msg, boundary);
+        return [...prev, { ...msg, timestamp: Date.now() }];
       });
     } else if (msg.type === 'history') {
       setTranscripts(msg.history.reduce((items: TranscriptItem[], item: TranscriptItem) => appendTranscript(items, item), []));
@@ -215,13 +215,13 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
     return () => window.clearTimeout(timeout);
   }, [status, attempt]);
 
-  useEffect(() => {
-    onGuardChange?.(status !== 'idle' && status !== 'failed');
-    if (status === 'idle' || status === 'failed') return;
-    const protect = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
-    window.addEventListener('beforeunload', protect);
-    return () => window.removeEventListener('beforeunload', protect);
-  }, [status, onGuardChange]);
+  const getGlobalState = (): VisualizerState => {
+    if (status === 'connecting' || status === 'idle') return 'Connecting';
+    if (status === 'ending') return 'Thinking';
+    const isAISpeaking = playbackAnalyser && status === 'active'; 
+    if (isAISpeaking) return 'Speaking';
+    return isMuted ? 'Idle' : 'Listening';
+  };
 
   const retryResume = () => {
     if (status !== 'disconnected' || retryCount.current >= 3) return;
@@ -248,66 +248,98 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
 
   if (status === 'idle' || status === 'failed') {
     return (
-      <div className="max-w-lg mx-auto p-6 space-y-4">
-        <h1 className="text-2xl font-bold">Starting interview</h1>
-        {startError ? <>
-          <p role="alert">{startError}</p>
-          <div className="flex flex-wrap gap-3">
-            {status === 'idle' && <button className="btn-primary" onClick={() => setAttempt(value => value + 1)}>Retry start</button>}
-            <button className="btn-secondary" onClick={onBack}>Back to setup</button>
-            {status === 'failed' && <button className="btn-primary" onClick={onBack}>Start new practice</button>}
+      <div className="relative min-h-[calc(100dvh-56px)] flex flex-col items-center justify-center p-6 bg-black font-mono">
+        {/* Grid Background */}
+        <div className="absolute inset-0 opacity-10 pointer-events-none" 
+          style={{ backgroundImage: 'linear-gradient(var(--border-primary) 1px, transparent 1px), linear-gradient(90deg, var(--border-primary) 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
+        
+        <div className="relative z-10 text-center max-w-2xl animate-fade-in border border-[var(--border-primary)] p-12 bg-black">
+          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[var(--accent-surface)] border border-[var(--border-primary)] mb-8">
+            <Terminal size={14} className="text-[var(--accent-primary)]" />
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--accent-primary)]">Industrial Mainframe v1.0</span>
           </div>
-        </> : <p role="status">Preparing audio…</p>}
+          <h1 className="text-4xl sm:text-5xl font-bold tracking-tighter mb-6 text-white uppercase">
+            Initialize_Session?
+          </h1>
+          <p className="text-[var(--text-secondary)] text-sm mb-12 max-w-md mx-auto leading-relaxed border-l-2 border-[var(--border-primary)] pl-6 text-left">
+            {">"} Establishing high-precision voice-link.<br/>
+            {">"} Calibrating acoustic sensors.<br/>
+            {">"} Ready for input.
+          </p>
+          <button 
+            onClick={handleStart} 
+            className="btn-primary flex items-center gap-3 px-12 py-4 text-sm font-bold tracking-[0.2em] cursor-pointer w-full justify-center"
+          >
+            [ EXECUTE: START_INTERVIEW ]
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="live-workspace">
-      {confirmEnd && <ConfirmDialog title="End this Practice Interview?" confirmLabel="End and prepare feedback"
-        onCancel={() => setConfirmEnd(false)} onConfirm={confirmFinish}>Your microphone will stop. Feedback preparation cannot be retried if it fails.</ConfirmDialog>}
-      {(status === 'disconnected' || status === 'reconnecting') && <section className="surface p-4 mb-4" aria-label="Connection recovery">
-        <p role="alert">{status === 'reconnecting' ? `Trying to resume (${retryCount.current}/3)…` : recoveryError}</p>
-        <div className="flex flex-wrap gap-3 mt-3">
-          <button className="btn-primary" disabled={status === 'reconnecting' || retryCount.current >= 3} onClick={retryResume}>Resume interview</button>
-          <button className="btn-secondary" onClick={onBack}>Leave interview</button>
-        </div>
-        {retryCount.current >= 3 && status === 'disconnected' && <p>Resume attempts exhausted. Leave and start a new practice with your saved setup.</p>}
-      </section>}
-      <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl mb-2">Practice Interview</h1>
-          <p className="text-[var(--text-secondary)]">{roleId.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())} · {difficulty}</p>
-          <p className="text-sm text-[var(--text-secondary)]">
-            {status === 'ending' ? 'Practice ended' : connected && status === 'active' ? 'Connected' : connected ? 'Waiting for interviewer' : 'Not connected'}
-          </p>
-        </div>
-        <button className="btn-secondary" aria-pressed={distractionFree}
-          onClick={() => setDistractionFree(value => !value)}>
-          {distractionFree ? 'Exit distraction-free view' : 'Distraction-free view'}
-        </button>
-      </header>
-      <div className={`live-layout ${distractionFree ? 'live-focused' : ''}`}>
-        <section aria-label="Practice Interview" className="surface live-stage">
-          <div className="flex items-center gap-3 text-[var(--accent-primary)]" role="status">
-            <AudioLines size={24} aria-hidden="true" />
-            <span>{audioStatus}</span>
+    <div className="relative min-h-[calc(100dvh-56px)] bg-black flex flex-col font-mono overflow-hidden">
+      {/* Grid Background */}
+      <div className="absolute inset-0 opacity-5 pointer-events-none" 
+        style={{ backgroundImage: 'linear-gradient(var(--border-primary) 1px, transparent 1px), linear-gradient(90deg, var(--border-primary) 1px, transparent 1px)', backgroundSize: '32px 32px' }} />
+
+      {/* System Status Bar (Header) */}
+      <header className="relative z-20 flex items-center justify-between px-6 py-3 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)]">
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-2">
+            <Cpu size={16} className="text-[var(--border-primary)]" />
+            <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--text-muted)]">SYSTEM_ID: {roleId.toUpperCase()}</span>
           </div>
-          {isMuted && isPlaying && <p className="text-sm mt-2">Microphone muted</p>}
-          <section aria-label="Latest interviewer speech" className="latest-speech">
-            <h2 className="speaker-label">AI interviewer</h2>
-            <p className="text-xl leading-relaxed whitespace-pre-wrap break-words">
-              {latestSpeech?.text || 'Interviewer speech will appear here when it arrives. You can listen and speak naturally.'}
-            </p>
-          </section>
-          <p className="text-sm text-[var(--text-secondary)]">Finished speaking? Use Finish answer to invite the next response.</p>
-        </section>
-        {!distractionFree && <div className="desktop-transcript"><TranscriptPanel transcripts={transcripts} /></div>}
-      </div>
-      <div className={distractionFree ? 'mt-4' : 'mobile-transcript mt-4'}>
-        <button className="btn-secondary" aria-haspopup="dialog" aria-expanded={isDrawerOpen}
-          onClick={() => setIsDrawerOpen(true)}>Open transcript</button>
-      </div>
+          <div className="hidden md:flex items-center gap-2">
+            <Activity size={16} className="text-[var(--border-primary)]" />
+            <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--text-muted)]">DIFF_LVL: {difficulty.toUpperCase()}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 px-3 py-1 border border-[var(--border-primary)] bg-black/50">
+            <div className={`w-1.5 h-1.5 ${status === 'active' ? 'bg-[var(--success)] animate-pulse' : 'bg-zinc-600'}`} />
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--border-primary)]">
+              {status.toUpperCase()}
+            </span>
+          </div>
+          <button 
+            onClick={() => setIsDrawerOpen(true)}
+            className="flex items-center gap-2 px-3 py-1 border border-[var(--border-primary)] text-[var(--border-primary)] hover:bg-[var(--border-primary)] hover:text-black transition-all cursor-pointer"
+          >
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em]">Open_Log</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Console Stage */}
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center p-4">
+        <div className="relative p-8">
+            <AudioVisualizer 
+                analyser={getActiveAnalyser()} 
+                state={getGlobalState()} 
+                size={visualizerSize}
+                theme={theme}
+            />
+            
+            {/* Scanline Overlay effect */}
+            <div className="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.1)_50%),linear-gradient(90deg,rgba(255,0,0,0.02),rgba(0,255,0,0.01),rgba(0,0,255,0.02))] bg-[length:100%_2px,3px_100%]" />
+        </div>
+        
+        {/* Active Metadata Readout */}
+        <div className="mt-8 grid grid-cols-2 gap-x-12 gap-y-2 border-t border-[var(--border-subtle)] pt-6 opacity-60">
+           <div className="flex flex-col">
+              <span className="text-[9px] font-bold text-[var(--text-muted)] uppercase tracking-widest">Active_Interviewer</span>
+              <span className="text-[12px] text-white font-bold">{selectedVoice.toUpperCase()}</span>
+           </div>
+           <div className="flex flex-col">
+              <span className="text-[9px] font-bold text-[var(--text-muted)] uppercase tracking-widest">Acoustic_Feed</span>
+              <span className="text-[12px] text-white font-bold">{status === 'active' ? 'STREAMING' : 'READY'}</span>
+           </div>
+        </div>
+      </main>
+
+      {/* Industrial Command Bar */}
       <ControlDock 
         isMuted={isMuted}
         onToggleMute={toggleMute}
@@ -316,6 +348,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
         status={connected ? status : status === 'ending' ? 'ending' : 'disconnected'}
       />
 
+      {/* Log Feed */}
       <TranscriptDrawer 
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}

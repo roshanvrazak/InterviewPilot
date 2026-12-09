@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { Upload, FileText, Database } from 'lucide-react';
 
 interface JDInputProps {
   value: string;
@@ -61,18 +62,53 @@ export const JDInput: React.FC<JDInputProps> = ({ value, status, onJDChange, onS
   };
 
   return (
-    <div className="surface-elevated rounded-xl p-5">
-      <label htmlFor="job-description" className="block font-semibold mb-2">JOB DESCRIPTION</label>
-      <p id="jd-help" className="text-sm mb-3">Optional. Paste text or upload a PDF / DOCX. You can practice without one.</p>
-      <textarea id="job-description" aria-describedby="jd-help jd-status" className="w-full h-28 p-3 rounded-xl mb-3"
-        style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-primary)', color: 'var(--text-primary)' }}
-        placeholder="Paste the job description here for tailored questions..." value={value}
-        onChange={event => { cancel(); onStatusChange(''); onJDChange(event.target.value); }} />
-      <label className="file-control btn-secondary inline-flex">
-        Choose File
-        <input type="file" accept=".pdf,.docx" onChange={upload} className="sr-only" />
-      </label>
-      <p id="jd-status" role="status" aria-busy={loading} className="text-sm mt-3">{status}</p>
+    <div className="border border-[var(--border-subtle)] bg-black p-8 font-mono">
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center gap-3 text-[var(--border-primary)]">
+           <Database size={16} />
+           <label className="text-[11px] font-bold uppercase tracking-[0.25em]">
+             Data_Input: JOB_DESCRIPTION
+           </label>
+        </div>
+        <span className="text-[10px] font-bold px-2 py-0.5 border border-[var(--border-subtle)] text-[var(--text-muted)] uppercase tracking-widest">
+          OPTIONAL_FIELD
+        </span>
+      </div>
+
+      <div className="relative mb-6">
+          <textarea
+            className="w-full h-40 p-5 bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[13px] outline-none transition-all duration-200 resize-none text-white focus:bg-black"
+            placeholder="[ PASTE_RAW_TEXT_HERE_FOR_TAILORED_DIAGNOSTICS ]"
+            value={pastedJD}
+            onChange={(e) => { setPastedJD(e.target.value); onJDChange(e.target.value); }}
+          />
+          {/* Decorative corner */}
+          <div className="absolute top-0 right-0 w-2 h-2 border-t border-r border-[var(--border-primary)] opacity-50" />
+      </div>
+
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-6 p-4 border border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
+        <div className="flex items-center gap-3 text-[var(--text-muted)]">
+          <FileText size={16} />
+          <span className="text-[11px] font-bold uppercase tracking-widest">
+            EXTERNAL_DOC_UPLOAD
+          </span>
+        </div>
+        
+        <label className="group flex items-center gap-3 px-6 py-2 border border-[var(--border-primary)] text-[var(--border-primary)] hover:bg-[var(--border-primary)] hover:text-black transition-all cursor-pointer">
+          <Upload size={14} />
+          <span className="text-[11px] font-bold uppercase tracking-tighter">
+            [ EXECUTE: FILE_IMPORT ]
+          </span>
+          <input type="file" accept=".pdf,.docx" onChange={handleFileUpload} disabled={loading} className="hidden" />
+        </label>
+      </div>
+
+      {loading && (
+        <div className="flex items-center gap-3 text-[11px] font-bold mt-6 text-[var(--border-primary)] animate-pulse uppercase tracking-[0.2em]">
+          <div className="w-2 h-2 bg-[var(--border-primary)]" />
+          SYSTEM_BUSY: PARSING_DATA_STREAM...
+        </div>
+      )}
     </div>
   );
 };
