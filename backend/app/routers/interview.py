@@ -117,6 +117,7 @@ async def interview_ws(websocket: WebSocket):
                     "completed": False,
                     "disconnected_at": None,
                     "audio_activity_started": False,
+                    "relay_ready": asyncio.Event(),
                     "writes": set(),
                     "start_time": time.time()
                 }
@@ -129,6 +130,7 @@ async def interview_ws(websocket: WebSocket):
 
                 # Force the AI to start speaking immediately
                 logger.info("Sending initial prompt to trigger AI greeting...")
+                await asyncio.wait_for(session_data["relay_ready"].wait(), 5)
                 await asyncio.wait_for(live_session.send_client_content(
                     turns=types.Content(
                         role="user",
@@ -301,6 +303,7 @@ async def relay_gemini_to_browser(session_id: str):
     logger.info(f"Relay task started for session: {session_id}")
     
     try:
+        session_data["relay_ready"].set()
         while True:
             async for response in live_session.receive():
                 # IMPORTANT: Do not break the loop if websocket is temporarily missing
