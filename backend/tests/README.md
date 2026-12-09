@@ -10,8 +10,9 @@ PYTHONPATH=backend python -m unittest discover -s backend/tests -v
 
 No real Google or database credentials are needed. Upstream, evaluation and
 persistence are replaced at their external service boundaries. Tests drive the
-real WebSocket handler and process-local store; one test additionally uses a real
-Uvicorn/WebSocket connection on isolated **8119** (must be available).
+real WebSocket handler and process-local store; three tests additionally use real
+Uvicorn/WebSocket connections on newly allocated loopback ports (no server reuse).
+See `docs/verification.md` for full journey commands and strictly optional live smoke.
 
 End requests the final turn with a bounded transcription flush, cancels/awaits
 the upstream relay, closes its context, drains bounded pending
