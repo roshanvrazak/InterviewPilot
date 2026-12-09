@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Shield, Lock, Terminal } from 'lucide-react';
 
 interface AuthPageProps {
   onLoginSuccess: () => void;
@@ -69,11 +68,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess, onReturnToPr
         setSignedIn(true);
         setSuccess('Signed in. Future Practice Interviews can be saved to your account.');
       } else {
-          setIsLogin(true);
-          setError('REGISTRATION_SUCCESSFUL. PLEASE_LOGIN.');
+        setIsLogin(true);
+        setSuccess('Account created. Sign in to save future Practice Interviews.');
       }
-    } catch (err: any) {
-      setError(err.message.toUpperCase());
+    } catch {
+      if (!controller.signal.aborted) {
+        setError('Unable to complete your request. Please try again, or continue practicing as a guest.');
+      }
     } finally {
       if (!controller.signal.aborted) {
         setPassword('');
@@ -91,95 +92,54 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess, onReturnToPr
   };
 
   return (
-    <div className="flex items-center justify-center min-h-[calc(100dvh-3.5rem)] px-4 font-mono bg-black relative">
-       {/* Subtle grid background */}
-       <div className="absolute inset-0 opacity-5 pointer-events-none" 
-          style={{ backgroundImage: 'linear-gradient(var(--border-primary) 1px, transparent 1px), linear-gradient(90deg, var(--border-primary) 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
+    <section className="mx-auto w-full max-w-md px-4 py-8 sm:py-12" aria-labelledby="account-heading">
+      <div className="surface-elevated rounded-xl p-6 sm:p-8">
+        <h1 id="account-heading" ref={heading} tabIndex={-1} className="text-2xl font-semibold">
+          {signedIn ? 'You’re signed in' : isLogin ? 'Sign in' : 'Create account'}
+        </h1>
+        <p className="mt-3 text-sm" style={{ color: 'var(--text-secondary)' }}>
+          Accounts save future practice history. Guest Practice Interviews are not added to an account later.
+          You can practice without an account.
+        </p>
 
-      <div className="border border-[var(--border-primary)] bg-black w-full max-w-md p-8 sm:p-12 relative animate-fade-in z-10">
-        {/* Decorative corner accents */}
-        <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-[var(--border-primary)]" />
-        <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-[var(--border-primary)]" />
-
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-16 h-16 border border-[var(--border-primary)] bg-[var(--bg-secondary)] mb-6">
-             {isLogin ? <Lock size={24} className="text-[var(--border-primary)]" /> : <Shield size={24} className="text-[var(--border-primary)]" />}
-          </div>
-          <h2 className="text-xl font-bold tracking-[0.2em] text-white uppercase mb-2">
-            {isLogin ? 'Secure_Gateway' : 'Personnel_Enrollment'}
-          </h2>
-          <p className="text-[10px] text-[var(--text-muted)] uppercase tracking-widest">
-            {isLogin ? 'Authorization_Required' : 'Initialize_New_Credentials'}
-          </p>
+        <div role="status" aria-atomic="true" aria-hidden={!loading} className="mt-4 text-sm">
+          {loading && (isLogin ? 'Signing in…' : 'Creating account…')}
         </div>
-
-        {error && (
-          <div className="mb-8 border border-[var(--danger)] p-4 bg-black animate-fade-in">
-             <p className="text-[10px] font-bold text-[var(--danger)] uppercase tracking-widest">! ALERT: {error}</p>
+        {(error || success) && (
+          <div ref={feedback} tabIndex={-1} role={error ? 'alert' : 'status'}
+            className="my-4 rounded-lg p-3 text-sm"
+            style={{ backgroundColor: error ? 'var(--danger-surface)' : 'var(--success-surface)',
+              color: error ? 'var(--danger)' : 'var(--success)' }}>
+            {error || success}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div>
-            <label htmlFor="auth-username" className="block text-[10px] font-bold mb-2 tracking-[0.2em] text-[var(--text-muted)] uppercase">
-              [ IDENTIFIER / EMAIL ]
-            </label>
-            <input
-              id="auth-username"
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="USER@MAINFRAME.LOCAL"
-              autoComplete="username"
-              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-subtle)] p-3 text-sm text-white focus:border-[var(--border-primary)] focus:bg-black outline-none transition-all placeholder:opacity-20"
-              required
-            />
-          </div>
-
-          <div>
-            <label htmlFor="auth-password" className="block text-[10px] font-bold mb-2 tracking-[0.2em] text-[var(--text-muted)] uppercase">
-              [ ACCESS_CODE ]
-            </label>
-            <input
-              id="auth-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="********"
-              autoComplete={isLogin ? 'current-password' : 'new-password'}
-              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-subtle)] p-3 text-sm text-white focus:border-[var(--border-primary)] focus:bg-black outline-none transition-all placeholder:opacity-20"
-              required
-            />
-          </div>
-
-          <div className="pt-4">
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-primary w-full py-4 text-sm font-bold tracking-[0.3em] flex items-center justify-center gap-3 disabled:opacity-30 cursor-pointer"
-            >
-              {loading ? (
-                <span>[ AUTHENTICATING... ]</span>
-              ) : (
-                <>
-                  <Terminal size={16} />
-                  <span>{isLogin ? '[ EXECUTE: SIGN_IN ]' : '[ EXECUTE: REGISTER ]'}</span>
-                </>
-              )}
+        {signedIn ? (
+          <button ref={continueButton} className="btn-primary mt-4 w-full" onClick={onLoginSuccess}>
+            Continue to Practice
+          </button>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4" aria-label={isLogin ? 'Sign in' : 'Create account'} aria-busy={loading}>
+            <div>
+              <label htmlFor="auth-email" className="block mb-2 text-sm font-semibold">Email</label>
+              <input id="auth-email" name="email" type="email" autoComplete="username" required
+                value={email} onChange={event => setEmail(event.target.value)} readOnly={loading}
+                className="w-full rounded-lg px-3 py-3"
+                style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-primary)' }} />
+            </div>
+            <div>
+              <label htmlFor="auth-password" className="block mb-2 text-sm font-semibold">Password</label>
+              <input id="auth-password" name="password" type="password" required
+                autoComplete={isLogin ? 'current-password' : 'new-password'}
+                value={password} onChange={event => setPassword(event.target.value)} readOnly={loading}
+                className="w-full rounded-lg px-3 py-3"
+                style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-primary)' }} />
+            </div>
+            <button type="submit" disabled={loading} className="btn-primary w-full">
+              {loading ? (isLogin ? 'Signing in…' : 'Creating account…') : (isLogin ? 'Sign in' : 'Create account')}
             </button>
-          </div>
-
-          <div className="text-center pt-2">
-            <button
-              type="button"
-              onClick={() => setIsLogin(!isLogin)}
-              className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)] hover:text-[var(--border-primary)] transition-colors cursor-pointer"
-            >
-              {isLogin ? (
-                <span>{">>"} REGISTER_NEW_ACCOUNT</span>
-              ) : (
-                <span>{">>"} RETURN_TO_LOGIN_GATEWAY</span>
-              )}
+            <button type="button" disabled={loading} onClick={switchForm} className="btn-secondary w-full">
+              {isLogin ? 'No account? Sign up' : 'Have an account? Sign in'}
             </button>
           </form>
         )}
