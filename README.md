@@ -25,7 +25,9 @@ cd backend
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-uvicorn main:app --reload
+cp .env.example .env
+# Set GOOGLE_API_KEY in .env before starting.
+python -m uvicorn app.main:app --reload
 ```
 
 ### Frontend
