@@ -39,6 +39,40 @@ evaluation failure and expired resume. Only upstream/evaluator/persistence
 boundaries are fake. These are not evidence of real Google service availability
 or real database transactions.
 
+## Recorded verification evidence
+
+Run on 2026-12-09 from the integration-based final-review worktree
+(`dc59bec` ancestor), with synthetic credentials/data only:
+
+* Backend suite:
+  `GOOGLE_API_KEY=synthetic DATABASE_URL=postgresql://synthetic:synthetic@127.0.0.1:1/synthetic PYTHONPATH=backend /tmp/opencode/interviewpilot-venv/bin/python -m unittest discover -s backend/tests -v`
+  — **16 tests passed**. The suite emitted expected synthetic-boundary traceback/log
+  messages for exercised upstream failures; no test failed.
+* Production build:
+  `cd frontend && npm ci --ignore-scripts && npm run build`
+  — **passed** (`tsc` and Vite production build completed). npm reported eight
+  dependency audit findings (1 low, 2 moderate, 5 high), and the build reported
+  stale Browserslist data and a Node deprecation warning; these are environment/
+  dependency maintenance findings, not test failures.
+* Complete browser suite:
+  `cd frontend && PLAYWRIGHT_PORT=3194 npm test -- --workers=2`
+  — **147 tests passed** in Chromium. The suite used synthetic HTTP/WebSocket
+  boundaries and generated media; it did not use Google credentials or a live
+  service. The first post-change run had one stale wording assertion; that test
+  and the corresponding user-facing copy were corrected, then the full suite
+  passed.
+* Visual, keyboard, accessibility, and motion review: the passing suite exercised
+  320/375px narrow layouts and 768/1024/1440px desktop layouts in light and dark
+  themes, including reduced-motion cases, keyboard traversal/dialog focus and
+  Escape/focus return, axe checks, responsive overflow/control checks, and the
+  live transcript/audio states. No unexpected application console errors or
+  network failures were reported by those browser checks. This is automated
+  rendered-browser evidence rather than a subjective pixel-by-pixel design
+  sign-off; no screenshots or traces were added to the repository.
+* The optional real microphone/Gemini smoke was **not run**: no claim is made
+  about live Google availability, quota, model response, or real database
+  transactions.
+
 ## Optional real microphone/Gemini smoke — NOT part of tests
 
 **Not run automatically.** This consumes Google quota and sends microphone speech

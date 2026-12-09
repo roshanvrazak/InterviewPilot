@@ -84,7 +84,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
     } else if (msg.type === 'error') {
       failStart.current(msg.code === 'session_expired'
         ? 'This interview expired and cannot be resumed. Your setup is saved; start a new practice.'
-        : msg.code === 'evaluation_failed' ? 'Feedback could not be prepared. This interview cannot be retried. Start a new practice.'
+        : msg.code === 'evaluation_failed' ? 'Feedback could not be completed. No completed feedback is available for this Practice Interview. This session cannot be retried; your setup is saved. Start a new practice.'
         : `Server error: ${msg.message || 'The interview could not continue.'} Your setup is saved.`);
     }
   }, [stopAll]);
@@ -105,7 +105,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
   const { connect, send, connected, disconnect } = useWebSocket(onAudio, onJson, () => {
     if (terminal.current) return true;
     if (status === 'ending') {
-      failStart.current('The connection closed while preparing feedback. Feedback cannot be recovered here. Start a new practice.');
+      failStart.current('Feedback could not be completed after the Practice Interview ended. No completed feedback is available here; this session cannot be retried. Your setup is saved. Start a new practice.');
     } else if (sessionId.current) {
       startSent.current = false;
       setStatus('disconnected');
@@ -209,7 +209,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
         disconnect(); startSent.current = false; setStatus('disconnected');
         setRecoveryError('Resume timed out. Try again, or leave and start a new practice.');
       } else failStart.current(status === 'ending'
-        ? 'Feedback preparation timed out. It cannot be retried here. Start a new practice.'
+         ? 'Feedback preparation timed out before it could be completed. No completed feedback is available here; this session cannot be retried. Your setup is saved. Start a new practice.'
         : 'The interview connection timed out. Your setup is saved. Retry or go back.');
     }, status === 'ending' ? 90000 : 15000);
     return () => window.clearTimeout(timeout);
@@ -255,6 +255,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
           <div className="flex flex-wrap gap-3">
             {status === 'idle' && <button className="btn-primary" onClick={() => setAttempt(value => value + 1)}>Retry start</button>}
             <button className="btn-secondary" onClick={onBack}>Back to setup</button>
+            {status === 'failed' && <button className="btn-primary" onClick={onBack}>Start new practice</button>}
           </div>
         </> : <p role="status">Preparing audio…</p>}
       </div>

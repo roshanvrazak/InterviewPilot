@@ -79,6 +79,8 @@ test('End confirmation cancels with focus return, ends once and reports evaluati
   await expect(page.getByText('Preparing feedback — microphone off', { exact: true })).toBeVisible();
   service.send({ type: 'error', code: 'evaluation_failed', message: 'Synthetic failure' });
   await expect(page.getByRole('alert')).toContainText('cannot be retried');
+  await expect(page.getByRole('alert')).toContainText('No completed feedback is available');
+  await expect(page.getByRole('button', { name: 'Start new practice', exact: true })).toBeVisible();
   expect(service.messages.filter(m => typeof m === 'string' && JSON.parse(m).type === 'end')).toHaveLength(1);
   await expect(page.getByRole('button', { name: /Retry/ })).toHaveCount(0);
 });
@@ -144,7 +146,7 @@ test('connection close during preparation is terminal and intentional End does n
   await page.getByRole('button', { name: 'End and prepare feedback' }).click();
   await expect(page.getByText('Preparing feedback — microphone off', { exact: true })).toBeVisible();
   service.close();
-  await expect(page.getByRole('alert')).toContainText('cannot be recovered');
+  await expect(page.getByRole('alert')).toContainText('No completed feedback is available');
   await expect(page.getByRole('button', { name: 'Resume interview' })).toHaveCount(0);
 });
 
