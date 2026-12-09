@@ -46,6 +46,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
   const [startError, setStartError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const startSent = useRef(false);
+  const candidateTurnOpen = useRef(false);
   const failStart = useRef<(message: string) => void>(() => {});
   
   const onAudio = useCallback((data: ArrayBuffer) => { playChunk(data); }, [playChunk]);
@@ -67,13 +68,16 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
         return appendTranscript(prev, msg, boundary);
       });
     } else if (msg.type === 'history') {
+      if (msg.history.some((item: TranscriptItem) => item.speaker === 'interviewer')) candidateTurnOpen.current = true;
       setTranscripts(msg.history.reduce((items: TranscriptItem[], item: TranscriptItem) => appendTranscript(items, item), []));
       turnBoundary.current = false;
       setStatus('active');
     } else if (msg.type === 'turn_complete') {
+      candidateTurnOpen.current = true;
       turnBoundary.current = true;
     } else if (msg.type === 'interrupted') {
       stopAll();
+      candidateTurnOpen.current = true;
       turnBoundary.current = true;
     } else if (msg.type === 'session_id') {
       sessionId.current = msg.session_id;
@@ -117,12 +121,13 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
   connectRef.current = connect;
   
   const { start: startCapture, stop: stopCapture, stream } = useAudioCapture((audioData) => {
-    if (!terminal.current && !isMuted && status === 'active' && connected && startSent.current) send(audioData);
+    if (!terminal.current && !isMuted && candidateTurnOpen.current && status === 'active' && connected && startSent.current) send(audioData);
   });
 
   const toggleMute = () => setIsMuted(value => !value);
 
   const handleFinishAnswer = () => {
+    candidateTurnOpen.current = false;
     stopAll();
     send({ type: 'client_turn_complete' });
   };
@@ -145,6 +150,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
     let cancelled = false;
     disconnect(); // This is an explicit new attempt, not an old saved session.
     startSent.current = false;
+    candidateTurnOpen.current = false;
     setStartError('');
     setStatus('connecting');
     void (async () => {

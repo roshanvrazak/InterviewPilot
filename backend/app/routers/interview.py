@@ -118,6 +118,7 @@ async def interview_ws(websocket: WebSocket):
                     "disconnected_at": None,
                     "audio_activity_started": False,
                     "candidate_turn_opened": False,
+                    "interviewer_speaking": False,
                     "relay_ready": asyncio.Event(),
                     "writes": set(),
                     "start_time": time.time()
@@ -165,6 +166,11 @@ async def interview_ws(websocket: WebSocket):
                     break
 
                 if "bytes" in message:
+                    # Do not let microphone audio barge in while the
+                    # interviewer is speaking: explicit activity turns treat it
+                    # as an interruption and cut the reply off.
+                    if session_data.get("interviewer_speaking"):
+                        continue
                     try:
                         if not session_data["audio_activity_started"]:
                             await asyncio.wait_for(
@@ -319,9 +325,11 @@ async def relay_gemini_to_browser(session_id: str):
                 
                 if sc:
                     if getattr(sc, 'interrupted', False):
+                        session_data["interviewer_speaking"] = False
                         if websocket:
                             await websocket.send_json({"type": "interrupted"})
                     if getattr(sc, 'turn_complete', False):
+                        session_data["interviewer_speaking"] = False
                         logger.info(f"Gemini Server reported: TURN COMPLETE")
                 
                 if sc and sc.model_turn:
@@ -335,6 +343,7 @@ async def relay_gemini_to_browser(session_id: str):
                                 session_data["last_turn_complete_time"] = None # Reset so we only log once per turn
 
                             if websocket and not session_data["completed"]:
+                                session_data["interviewer_speaking"] = True
                                 try:
                                     await websocket.send_bytes(part.inline_data.data)
                                 except Exception as e:
