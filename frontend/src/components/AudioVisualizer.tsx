@@ -34,6 +34,7 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d', { alpha: true })!;
     const dataArray = analyser ? new Uint8Array(analyser.frequencyBinCount) : new Uint8Array(0);
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
     let animationFrameId: number;
     const startTime = Date.now();
@@ -61,11 +62,11 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
     };
 
     const draw = () => {
-      animationFrameId = requestAnimationFrame(draw);
+      if (!reducedMotion.matches) animationFrameId = requestAnimationFrame(draw);
       const now = Date.now();
-      const elapsed = (now - startTime) / 1000;
+      const elapsed = reducedMotion.matches ? 0 : (now - startTime) / 1000;
 
-      if (analyser) {
+      if (analyser && !reducedMotion.matches) {
         analyser.getByteFrequencyData(dataArray);
       }
 
@@ -108,9 +109,12 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
     };
 
     draw();
+    const redraw = () => { cancelAnimationFrame(animationFrameId); draw(); };
+    reducedMotion.addEventListener('change', redraw);
 
     return () => {
       cancelAnimationFrame(animationFrameId);
+      reducedMotion.removeEventListener('change', redraw);
     };
   }, [analyser, color, state, isInterrupted, size, theme]);
 

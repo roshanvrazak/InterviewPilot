@@ -1,28 +1,21 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { RoleCard } from '../components/RoleCard';
 import { JDInput } from '../components/JDInput';
 import { Terminal, Settings, Shield } from 'lucide-react';
 
-const roles = [
+export const roles = [
   { id: 'software_engineer', name: 'Software Engineer', description: 'General technical interview focusing on coding and system design.', type: 'Mixed', icon: '01' },
   { id: 'frontend_developer', name: 'Frontend Developer', description: 'Interview focusing on React, CSS, and web performance.', type: 'Technical', icon: '02' },
   { id: 'product_manager', name: 'Product Manager', description: 'Interview focusing on product strategy and execution.', type: 'Behavioral', icon: '03' },
-  { id: 'devops_engineer', name: 'DevOps Engineer', description: 'Interview focusing on infrastructure and automation.', type: 'Technical', icon: '04' }
+  { id: 'devops_engineer', name: 'DevOps Engineer', description: 'Interview focusing on infrastructure and automation.', type: 'Technical', icon: '04' },
 ];
 
-const difficulties = ['Easy', 'Medium', 'Hard'];
-
-const voices = [
-  { id: 'Kore', name: 'Kore', description: 'Professional & Youthful' },
-  { id: 'Aoife', name: 'Aoife', description: 'Warm & Professional' },
-  { id: 'Charli', name: 'Charli', description: 'Clear & Calm' },
-  { id: 'Fenris', name: 'Fenris', description: 'Deep & Authoritative' }
-];
-
-interface HomePageProps {
-  onSelectRole: (id: string, difficulty: string, jd: string) => void;
+export interface SetupDraft {
+  roleId: string;
+  difficulty: string;
+  jobDescription: string;
   selectedVoice: string;
-  setSelectedVoice: (voice: string) => void;
+  uploadStatus: string;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({ onSelectRole, selectedVoice, setSelectedVoice }) => {

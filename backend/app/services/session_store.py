@@ -13,7 +13,6 @@ class SessionStore:
 
     def get(self, session_id: str):
         if session_id in self.sessions:
-            self.last_seen[session_id] = time.time()
             return self.sessions[session_id]
         return None
 
@@ -22,11 +21,12 @@ class SessionStore:
             del self.sessions[session_id]
             del self.last_seen[session_id]
 
-    def cleanup(self, max_age: int = 60):
+    async def cleanup(self, max_age: int = 60):
+        from app.routers.interview import dispose_session
         now = time.time()
-        expired = [sid for sid, ts in self.last_seen.items() if now - ts > max_age]
+        expired = [sid for sid, data in self.sessions.items()
+                   if data.get("disconnected_at") is not None and now - data["disconnected_at"] > max_age]
         for sid in expired:
-            del self.sessions[sid]
-            del self.last_seen[sid]
+            await dispose_session(sid, self.sessions[sid])
 
 session_store = SessionStore()

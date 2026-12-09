@@ -1,0 +1,19 @@
+.feedback-workspace { max-width: 56rem; padding: 2rem 1.5rem; margin: auto; overflow-wrap: anywhere; }
+.feedback-workspace h1 { font-size: 2rem; margin-bottom: .75rem; }
+.feedback-workspace h2 { font-size: 1.25rem; margin-bottom: 1rem; }
+.feedback-workspace h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
+.feedback-workspace p, .feedback-workspace li { color: var(--text-secondary); }
+.feedback-workspace header { margin-bottom: 1.5rem; }
+.feedback-section { padding: 1.5rem; margin-bottom: 1rem; border-radius: var(--radius-control); }
+.feedback-section ul { list-style: disc; padding-left: 1.5rem; }
+.feedback-section li + li { margin-top: .5rem; }
+.feedback-category { border-top: 1px solid var(--border-subtle); margin-top: 1rem; padding-top: .5rem; }
+.feedback-category h3 { text-transform: capitalize; }
+.feedback-note { font-size: .875rem; margin: 1rem 0; }
+.feedback-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.feedback-export-status { min-height: 2rem; margin-top: 1rem; }
+@media (max-width: 639px) {
+  .feedback-workspace { padding: 1.5rem 1rem; }
+  .feedback-section { padding: 1rem; }
+  .feedback-actions { flex-direction: column; }
+}

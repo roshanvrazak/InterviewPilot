@@ -3,65 +3,70 @@ import { Mic, MicOff, Terminal, Activity, RotateCcw } from 'lucide-react';
 
 interface MicCheckPageProps {
   roleId: string;
+  difficulty: string;
+  jobDescription: string;
   selectedVoice: string;
   onStartInterview: () => void;
   onBack: () => void;
 }
 
-export const MicCheckPage: React.FC<MicCheckPageProps> = ({
-  roleId,
-  selectedVoice,
-  onStartInterview,
-  onBack
-}) => {
-  const [stream, setStream] = useState<MediaStream | null>(null);
+export const MicCheckPage: React.FC<MicCheckPageProps> = ({ roleId, difficulty, jobDescription, selectedVoice, onStartInterview, onBack }) => {
+  const [state, setState] = useState<'pending' | 'ready' | 'error' | 'starting'>('pending');
   const [volume, setVolume] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const animationFrameRef = useRef<number>();
+  const [attempt, setAttempt] = useState(0);
+  const release = useRef<() => void>(() => {});
+  const starting = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
 
+  useEffect(() => { heading.current?.focus(); }, []);
   useEffect(() => {
-    async function setupMic() {
+    let cancelled = false;
+    let stream: MediaStream | undefined;
+    let context: AudioContext | undefined;
+    let frame = 0;
+    const cleanup = () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      stream?.getTracks().forEach(track => track.stop());
+      if (context && context.state !== 'closed') void context.close();
+    };
+    release.current = cleanup;
+    setState('pending');
+    setVolume(0);
+    void (async () => {
       try {
-        const userStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        setStream(userStream);
-
-        const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-        const analyser = audioContext.createAnalyser();
+        const acquired = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (cancelled) { acquired.getTracks().forEach(track => track.stop()); return; }
+        stream = acquired;
+        context = new AudioContext();
+        const analyser = context.createAnalyser();
         analyser.fftSize = 256;
-        const source = audioContext.createMediaStreamSource(userStream);
-        source.connect(analyser);
-
-        audioContextRef.current = audioContext;
-        analyserRef.current = analyser;
-
-        const dataArray = new Uint8Array(analyser.frequencyBinCount);
-        const updateVolume = () => {
-          analyser.getByteFrequencyData(dataArray);
-          const sum = dataArray.reduce((a, b) => a + b, 0);
-          const average = sum / dataArray.length;
-          setVolume(average);
-          animationFrameRef.current = requestAnimationFrame(updateVolume);
+        context.createMediaStreamSource(stream).connect(analyser);
+        await context.resume();
+        if (cancelled) return;
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const update = () => {
+          if (cancelled) return;
+          analyser.getByteFrequencyData(data);
+          setVolume(Math.min(100, Math.round(data.reduce((a, b) => a + b, 0) / data.length / 128 * 100)));
+          frame = requestAnimationFrame(update);
         };
         updateVolume();
       } catch (err) {
         console.error('Error accessing microphone:', err);
         setError('CRITICAL: COULD_NOT_ACCESS_ACOUSTIC_HARDWARE. PERMISSION_DENIED.');
       }
-    }
+    })();
+    return cleanup;
+  }, [attempt]);
 
-    setupMic();
-
-    return () => {
-      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
-      if (stream) stream.getTracks().forEach(track => track.stop());
-      if (audioContextRef.current) audioContextRef.current.close();
-    };
-  }, []);
-
-  const isActive = volume > 5;
-  const normalizedVolume = Math.min(1, volume / 128);
+  const start = () => {
+    if (starting.current || state !== 'ready') return;
+    starting.current = true;
+    setState('starting');
+    release.current(); // The check never competes with interview capture.
+    onStartInterview();
+  };
 
   const renderMeter = () => {
      const segments = 15;

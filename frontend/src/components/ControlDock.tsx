@@ -63,6 +63,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
         onClick={onEnd}
         className="flex items-center gap-2 px-4 py-2 text-[var(--text-muted)] hover:text-[var(--danger)] hover:border-[var(--danger)] border border-transparent transition-all duration-200"
         aria-label="End interview"
+        disabled={status === 'ending' || status === 'connecting'}
       >
         <X size={16} />
         <span className="text-[11px] font-bold uppercase tracking-tighter">

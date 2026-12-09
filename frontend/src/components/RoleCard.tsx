@@ -7,10 +7,11 @@ interface RoleCardProps {
   description: string;
   type: string;
   icon?: string;
+  selected?: boolean;
   onSelect: (id: string) => void;
 }
 
-export const RoleCard: React.FC<RoleCardProps> = ({ id, name, description, type, icon, onSelect }) => (
+export const RoleCard: React.FC<RoleCardProps> = ({ id, name, description, type, icon, selected, onSelect }) => (
   <button
     onClick={() => onSelect(id)}
     className="group border border-[var(--border-subtle)] bg-black text-left p-6 cursor-pointer min-h-[44px] w-full hover:border-[var(--border-primary)] transition-all relative overflow-hidden font-mono"

@@ -1,26 +1,44 @@
 import React, { useRef, useEffect } from 'react';
 import { X, Terminal as TerminalIcon } from 'lucide-react';
 
-interface TranscriptItem {
-  speaker: string;
+export interface TranscriptItem {
+  speaker: 'interviewer' | 'candidate';
   text: string;
   timestamp?: number;
 }
 
-interface TranscriptDrawerProps {
-  isOpen: boolean;
-  onClose: () => void;
-  transcripts: TranscriptItem[];
+// History contains the same raw chunks as the live stream. Never infer questions
+// or remove repeated speech; only coalesce adjacent chunks from the same speaker.
+export function appendTranscript(items: TranscriptItem[], item: TranscriptItem, boundary = false): TranscriptItem[] {
+  const last = items.at(-1);
+  if (!boundary && last?.speaker === item.speaker) {
+    return [...items.slice(0, -1), { ...last, text: last.text + item.text }];
+  }
+  return [...items, item];
 }
 
-export const TranscriptDrawer: React.FC<TranscriptDrawerProps> = ({ isOpen, onClose, transcripts }) => {
+function TranscriptContent({ transcripts }: { transcripts: TranscriptItem[] }) {
   const scrollRef = useRef<HTMLDivElement>(null);
-
+  const following = useRef(true);
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [transcripts, isOpen]);
+    if (following.current && scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [transcripts]);
+  return (
+    <div ref={scrollRef} className="transcript-scroll" tabIndex={0} aria-label="Transcript messages"
+      onScroll={event => {
+        const node = event.currentTarget;
+        following.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48;
+      }}>
+      {transcripts.length === 0 ? <p className="text-[var(--text-secondary)]">Speech will appear here as the conversation begins.</p> :
+        transcripts.map((item, index) => (
+          <div key={index} className="transcript-turn">
+            <p className="speaker-label">{item.speaker === 'interviewer' ? 'AI interviewer' : 'Candidate'}</p>
+            <p className="whitespace-pre-wrap break-words">{item.text}</p>
+          </div>
+        ))}
+    </div>
+  );
+}
 
   const formatTimestamp = (ts?: number) => {
     const date = ts ? new Date(ts) : new Date();
@@ -88,6 +106,7 @@ export const TranscriptDrawer: React.FC<TranscriptDrawerProps> = ({ isOpen, onCl
           <span>ENCRYPTION: AES-256</span>
         </div>
       </div>
-    </div>
+      {isOpen && <TranscriptContent transcripts={transcripts} />}
+    </dialog>
   );
-};
+}

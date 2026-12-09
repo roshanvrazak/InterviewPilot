@@ -2,34 +2,62 @@ import React, { useState } from 'react';
 import { Upload, FileText, Database } from 'lucide-react';
 
 interface JDInputProps {
+  value: string;
+  status: string;
   onJDChange: (jd: string) => void;
+  onStatusChange: (status: string) => void;
 }
 
-export const JDInput: React.FC<JDInputProps> = ({ onJDChange }) => {
-  const [pastedJD, setPastedJD] = useState('');
+export const JDInput: React.FC<JDInputProps> = ({ value, status, onJDChange, onStatusChange }) => {
   const [loading, setLoading] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const revision = useRef(0);
+  const statusCallback = useRef(onStatusChange);
+  statusCallback.current = onStatusChange;
+  useEffect(() => () => {
+    revision.current++;
+    if (request.current) {
+      request.current.abort();
+      statusCallback.current('Upload cancelled. Choose a file again or paste the text below.');
+    }
+  }, []);
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const cancel = () => {
+    revision.current++;
+    request.current?.abort();
+    request.current = null;
+    setLoading(false);
+  };
+  const upload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
-
+    cancel();
+    if (!/\.(pdf|docx)$/i.test(file.name)) {
+      onStatusChange('Choose a PDF or DOCX file, or paste the job description below.');
+      return;
+    }
+    const controller = new AbortController();
+    request.current = controller;
+    const current = revision.current;
     setLoading(true);
-    const formData = new FormData();
-    formData.append('file', file);
-
+    onStatusChange(`Reading ${file.name}… You can still paste text instead.`);
+    const form = new FormData();
+    form.append('file', file);
     try {
-      const response = await fetch('http://localhost:8000/api/parse-jd', {
-        method: 'POST',
-        body: formData,
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api/parse-jd`, {
+        method: 'POST', body: form, signal: controller.signal,
       });
+      if (!response.ok) throw new Error('Upload failed');
       const data = await response.json();
-      setPastedJD(data.text);
+      if (typeof data.text !== 'string' || !data.text.trim()) throw new Error('No text');
+      if (current !== revision.current) return;
       onJDChange(data.text);
-    } catch (error) {
-      console.error('Error parsing file:', error);
-      alert('Failed to parse file. Please paste the JD manually.');
+      onStatusChange(`Loaded ${file.name}. Review or edit the text below.`);
+    } catch {
+      if (current === revision.current) onStatusChange('Could not read this file. Try another PDF or DOCX, or paste the text below. Your choices are unchanged.');
     } finally {
-      setLoading(false);
+      if (current === revision.current) { setLoading(false); request.current = null; }
     }
   };
 

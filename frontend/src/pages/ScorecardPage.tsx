@@ -2,22 +2,51 @@ import React, { useRef, useMemo, useState } from 'react';
 import { Terminal, Download, RotateCcw, ShieldCheck, AlertTriangle, Info } from 'lucide-react';
 
 interface ScorecardPageProps {
-  scorecard: any;
+  scorecard: unknown;
   onRestart: () => void;
+  hadJobDescription?: boolean;
 }
 
-export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onRestart }) => {
-  const [isDownloading, setIsDownloading] = useState(false);
+export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onRestart, hadJobDescription }) => {
+  const source = record(scorecard);
+  const feedback = feedbackData(source, hadJobDescription ?? source.hadJobDescription === true);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const [exportState, setExportState] = useState<'idle' | 'pending' | 'success' | 'error'>('idle');
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioFailed, setAudioFailed] = useState(false);
+  const audioBlob = source.audioBlob;
 
-  const handleDownloadPDF = async () => {
-    setIsDownloading(true);
+  useEffect(() => {
+    heading.current?.focus();
+    return () => request.current?.abort();
+  }, []);
+
+  useEffect(() => {
+    setAudioUrl(null);
+    setAudioFailed(false);
+    if (!(audioBlob instanceof Blob) || audioBlob.size === 0) return;
+    if (!audioBlob.type.startsWith('audio/') || !document.createElement('audio').canPlayType(audioBlob.type)) {
+      setAudioFailed(true);
+      return;
+    }
+    const url = URL.createObjectURL(audioBlob);
+    setAudioUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [audioBlob]);
+
+  const downloadPDF = async () => {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setExportState('pending');
+    let url: string | undefined;
     try {
       const response = await fetch('http://localhost:8000/api/export-pdf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scorecard })
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scorecard: feedback }), signal: controller.signal,
       });
-      if (!response.ok) throw new Error("Failed to generate PDF");
+      if (!response.ok || !response.headers.get('content-type')?.includes('application/pdf')) throw new Error('PDF unavailable');
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -31,30 +60,9 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
       console.error("Download error:", error);
       alert("Failed to download diagnostic report.");
     } finally {
-      setIsDownloading(false);
+      if (url) URL.revokeObjectURL(url);
+      if (request.current === controller) request.current = null;
     }
-  };
-
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const audioUrl = useMemo(() => {
-    if (scorecard?.audioBlob) return URL.createObjectURL(scorecard.audioBlob);
-    return null;
-  }, [scorecard?.audioBlob]);
-
-  React.useEffect(() => {
-    return () => { if (audioUrl) URL.revokeObjectURL(audioUrl); };
-  }, [audioUrl]);
-
-  if (!scorecard) return null;
-
-  const playSegment = (start: number, end: number) => {
-    if (!audioRef.current) return;
-    audioRef.current.currentTime = start / 1000;
-    audioRef.current.play();
-    const duration = end - start;
-    setTimeout(() => {
-      if (audioRef.current && Math.abs(audioRef.current.currentTime * 1000 - end) < 500) audioRef.current.pause();
-    }, duration);
   };
 
   return (
@@ -275,6 +283,11 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
           <span>[ INITIALIZE_NEW_SESSION ]</span>
         </button>
       </div>
+      <p role={exportState === 'error' ? 'alert' : 'status'} className="feedback-export-status">
+        {exportState === 'pending' && 'Preparing your PDF…'}
+        {exportState === 'success' && 'PDF downloaded. You can export it again.'}
+        {exportState === 'error' && 'PDF could not be downloaded. Check your connection and choose Download PDF to try again. Your feedback is still here.'}
+      </p>
     </div>
   );
 };
