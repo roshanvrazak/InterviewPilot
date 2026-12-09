@@ -2,6 +2,8 @@
 import asyncio
 import json
 import unittest
+import socket
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 import uvicorn
 from websockets.asyncio.client import connect
@@ -9,6 +11,39 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from app.routers import interview
 from app.services.session_store import session_store
+
+
+@asynccontextmanager
+async def local_server():
+    """Bind only a new loopback port; never reuse or stop another service."""
+    app = FastAPI()
+    app.include_router(interview.router)
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+        server = uvicorn.Server(uvicorn.Config(app, log_level="error", lifespan="off"))
+        serving = asyncio.create_task(server.serve(sockets=[listener]))
+        try:
+            for _ in range(100):
+                if server.started:
+                    break
+                if serving.done():
+                    await serving
+                await asyncio.sleep(.01)
+            if not server.started:
+                raise TimeoutError("Isolated Uvicorn did not start")
+            yield f"ws://127.0.0.1:{port}/ws/interview"
+        finally:
+            server.should_exit = True
+            await asyncio.wait_for(serving, 3)
+
+
+async def event_of_type(ws, event_type):
+    async with asyncio.timeout(3):
+        while True:
+            event = json.loads(await ws.recv())
+            if event["type"] == event_type:
+                return event
 
 
 class Socket:
@@ -199,19 +234,9 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
         self.context.__aexit__.assert_awaited_once()
         interview.evaluator.generate_scorecard.assert_not_awaited()
 
-    async def test_real_websocket_smoke_on_isolated_8119(self):
-        app = FastAPI()
-        app.include_router(interview.router)
-        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8119, log_level="error", lifespan="off"))
-        serving = asyncio.create_task(server.serve())
-        try:
-            for _ in range(100):
-                if server.started:
-                    break
-                if serving.done():
-                    await serving
-                await asyncio.sleep(.01)
-            async with connect("ws://127.0.0.1:8119/ws/interview", open_timeout=2) as ws:
+    async def test_real_websocket_smoke_on_isolated_loopback(self):
+        async with local_server() as url:
+            async with connect(url, open_timeout=2) as ws:
                 await ws.send(json.dumps({"type": "start", "role_id": "software_engineer"}))
                 ack = json.loads(await asyncio.wait_for(ws.recv(), 2))
                 self.assertEqual(ack["type"], "session_id")
@@ -223,6 +248,60 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(result["history_saved"])
                 await asyncio.wait_for(ws.wait_closed(), 2)
                 self.assertIsNone(session_store.get(ack["session_id"]))
-        finally:
-            server.should_exit = True
-            await asyncio.wait_for(serving, 3)
+
+    async def test_real_transport_resume_flush_and_raw_feedback(self):
+        async with local_server() as url:
+            async with connect(url) as old:
+                await old.send(json.dumps({"type": "start", "role_id": "frontend_developer",
+                                           "difficulty": "Hard", "voice_name": "Puck",
+                                           "job_description": "Synthetic job context"}))
+                sid = (await event_of_type(old, "session_id"))["session_id"]
+                await self.responses.put(SimpleNamespace(server_content=SimpleNamespace(
+                    model_turn=None, output_transcription=SimpleNamespace(text="Saved speech."),
+                    input_transcription=None, turn_complete=False)))
+                self.assertEqual((await event_of_type(old, "transcript"))["text"], "Saved speech.")
+                # Real abnormal disconnect retains the session for explicit resume.
+                await old.close(code=1011)
+            async with connect(url) as resumed:
+                await resumed.send(json.dumps({"type": "reconnect", "session_id": sid}))
+                history = await event_of_type(resumed, "history")
+                self.assertEqual([row["text"] for row in history["history"]], ["Saved speech."])
+                await resumed.send(b"\x01\x00" * 160)
+                async def flush(**kwargs):
+                    await self.responses.put(SimpleNamespace(server_content=SimpleNamespace(
+                        model_turn=None, output_transcription=None,
+                        input_transcription=SimpleNamespace(text="Final flushed answer."), turn_complete=True)))
+                self.live.send_client_content.side_effect = flush
+                await resumed.send(json.dumps({"type": "end"}))
+                result = await event_of_type(resumed, "scorecard")
+                self.assertEqual(result["data"]["overall_score"], 7.5)
+                await asyncio.wait_for(resumed.wait_closed(), 2)
+            interview.session_manager.connect.assert_awaited_once()
+            interview.queries.create_session.assert_awaited_once()
+            interview.evaluator.generate_scorecard.assert_awaited_once()
+            transcript, context = interview.evaluator.generate_scorecard.call_args.args
+            self.assertIn("Saved speech.", transcript)
+            self.assertIn("Final flushed answer.", transcript)
+            self.assertEqual(context, "Synthetic job context")
+            self.assertEqual(self.live.send_realtime_input.await_count, 1)
+            self.context.__aexit__.assert_awaited_once()
+            self.assertIsNone(session_store.get(sid))
+
+    async def test_real_transport_evaluation_failure_then_expired_resume(self):
+        interview.evaluator.generate_scorecard.side_effect = RuntimeError("Synthetic failure")
+        async with local_server() as url:
+            async with connect(url) as ws:
+                await ws.send(json.dumps({"type": "start", "role_id": "software_engineer"}))
+                sid = (await event_of_type(ws, "session_id"))["session_id"]
+                await ws.send(json.dumps({"type": "end"}))
+                result = await event_of_type(ws, "error")
+                self.assertEqual(result["code"], "evaluation_failed")
+                await asyncio.wait_for(ws.wait_closed(), 2)
+            async with connect(url) as expired:
+                await expired.send(json.dumps({"type": "reconnect", "session_id": sid}))
+                self.assertEqual((await event_of_type(expired, "error"))["code"], "session_expired")
+                await asyncio.wait_for(expired.wait_closed(), 2)
+            interview.queries.create_session.assert_awaited_once()
+            interview.queries.save_scorecard.assert_not_awaited()
+            self.context.__aexit__.assert_awaited_once()
+            self.assertIsNone(session_store.get(sid))

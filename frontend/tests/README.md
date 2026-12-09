@@ -1,5 +1,8 @@
 # Deterministic browser checks
 
+Full integrated journey commands, isolation notes and the strictly opt-in
+real microphone/Gemini smoke are in [`docs/verification.md`](../../docs/verification.md).
+
 From `frontend/`:
 
 ```sh
@@ -193,7 +196,7 @@ new in-app destructive actions rather than accepting `window.confirm`.
 Run with `PLAYWRIGHT_PORT=3109 npm test -- --workers=2`.
 Fixtures prove browser behavior, not backend evaluation: the separate
 `backend/tests/test_interview_lifecycle.py` suite exercises that owner, including
-a real isolated-port 8119 transport smoke with fake external services.
+real Uvicorn transport journeys on newly allocated loopback ports with fake external services.
 
 Feedback handoff carries `hadJobDescription`, `historySaved` (database persistence
 only), optional Candidate microphone `audioBlob`, and legacy unaligned `segments`.

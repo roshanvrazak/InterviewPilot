@@ -7,6 +7,11 @@ export function useMediaRecorder() {
   const stopped = useRef<Promise<Blob | null> | null>(null);
 
   const start = useCallback((stream: MediaStream) => {
+    // A retry may have no recorder at all. Never reuse a previous attempt's
+    // blob/promise when construction or start fails.
+    mediaRecorderRef.current = null;
+    stopped.current = null;
+    setAudioBlob(null);
     const chunks: Blob[] = [];
     const recorder = new MediaRecorder(stream);
     let complete: (blob: Blob | null) => void = () => {};
@@ -18,7 +23,7 @@ export function useMediaRecorder() {
     };
     recorder.onstop = () => {
       const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-      setAudioBlob(blob);
+      if (mediaRecorderRef.current === recorder) setAudioBlob(blob);
       complete(blob.size ? blob : null);
     };
     recorder.onerror = () => complete(null);
