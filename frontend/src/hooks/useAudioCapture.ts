@@ -25,8 +25,10 @@ export function useAudioCapture(onAudioChunk: (data: ArrayBuffer) => void) {
     let context: AudioContext | undefined;
     let source: MediaStreamAudioSourceNode | undefined;
     let worklet: AudioWorkletNode | undefined;
+    let output: GainNode | undefined;
     const cleanup = () => {
       if (worklet) { worklet.port.onmessage = null; worklet.disconnect(); }
+      output?.disconnect();
       source?.disconnect();
       media?.getTracks().forEach(track => track.stop());
       if (context && context.state !== 'closed') void context.close();
@@ -58,6 +60,12 @@ export function useAudioCapture(onAudioChunk: (data: ArrayBuffer) => void) {
         };
         source.connect(node);
         node.connect(worklet);
+        // Keep the worklet in the browser's render graph without echoing the
+        // microphone back to the Candidate.
+        output = context.createGain();
+        output.gain.value = 0;
+        worklet.connect(output);
+        output.connect(context.destination);
         setAnalyser(node);
         setStream(media);
       } catch (error) {
