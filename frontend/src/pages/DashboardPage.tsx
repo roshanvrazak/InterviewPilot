@@ -1,18 +1,19 @@
-import React, { useEffect, useState, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Clock, History as HistoryIcon } from 'lucide-react';
+import { RecentPractice } from '../components/RecentPractice';
 
-interface Analytics {
-  total_interviews: number;
-  average_score: number;
-}
-
-interface HistoryItem {
-  id: string;
-  role: string;
-  type: string;
-  score: number;
-  started_at: string;
+export function DashboardPage({ onLoginPrompt, onGoToHome }: { onLoginPrompt: () => void; onGoToHome: () => void }) {
+  const { isAuthenticated } = useAuth();
+  return <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+    <header className="mb-6">
+      <h1 className="text-2xl sm:text-3xl font-bold">Progress</h1>
+      <p className="mt-2 text-[var(--text-secondary)]">Review saved practice and scores from completed interviews.</p>
+    </header>
+    {isAuthenticated ? <RecentPractice full /> : <div className="surface-elevated rounded-xl p-6">
+      <p>Saved history requires sign-in. Guest interviews aren't added to your account later.</p>
+      <button className="btn-primary mt-4 px-4 py-2" onClick={onLoginPrompt}>Sign in</button>
+    </div>}
+    <button className="btn-primary mt-6 px-5 py-3" onClick={onGoToHome}>Start practice</button>
+  </div>;
 }
 
 export const DashboardPage: React.FC<{ onLoginPrompt: () => void, onGoToHome: () => void }> = ({ onLoginPrompt, onGoToHome }) => {
@@ -62,12 +63,6 @@ export const DashboardPage: React.FC<{ onLoginPrompt: () => void, onGoToHome: ()
     return 'var(--danger)';
   };
 
-  const getScoreBg = (score: number) => {
-    if (score >= 80) return 'var(--success-surface)';
-    if (score >= 60) return 'var(--warning-surface)';
-    return 'var(--danger-surface)';
-  };
-
   const getLetterGrade = (score: number) => {
     if (score >= 80) return 'A';
     if (score >= 60) return 'B';
@@ -76,16 +71,19 @@ export const DashboardPage: React.FC<{ onLoginPrompt: () => void, onGoToHome: ()
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-[60dvh] flex items-center justify-center px-4 animate-fade-in-up">
-        <div className="surface-elevated rounded-2xl p-8 text-center max-w-sm w-full">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-4" style={{ background: 'var(--accent-surface)' }} aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent-primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
-          </div>
-          <h2 className="text-xl font-bold tracking-tight mb-2" style={{ color: 'var(--text-primary)' }}>Dashboard</h2>
-          <p className="mb-6 text-[13px]" style={{ color: 'var(--text-secondary)' }}>Sign in to view your interview history and analytics.</p>
-          <button onClick={onLoginPrompt} className="btn-primary px-6 py-2.5 text-[14px] cursor-pointer">Sign in</button>
+      <div className="min-h-[60dvh] flex items-center justify-center px-4 font-mono">
+        <div className="border border-[var(--border-primary)] bg-black p-12 text-center max-w-md w-full relative">
+          <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-[var(--border-primary)]" />
+          <div className="absolute top-0 right-0 w-2 h-2 border-t border-r border-[var(--border-primary)]" />
+          <div className="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-[var(--border-primary)]" />
+          <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-[var(--border-primary)]" />
+          
+          <Terminal size={32} className="mx-auto mb-6 text-[var(--border-primary)]" />
+          <h2 className="text-xl font-bold tracking-tight mb-4 uppercase">Access_Denied</h2>
+          <p className="mb-8 text-xs text-[var(--text-secondary)] leading-relaxed uppercase tracking-widest">Authentication required to access encrypted session data.</p>
+          <button onClick={onLoginPrompt} className="btn-primary w-full py-3 cursor-pointer">
+            [ LOGIN_TO_SYSTEM ]
+          </button>
         </div>
       </div>
     );
@@ -99,8 +97,8 @@ export const DashboardPage: React.FC<{ onLoginPrompt: () => void, onGoToHome: ()
       </header>
 
       {error && (
-        <div className="rounded-xl p-3.5 mb-5" style={{ background: 'var(--danger-surface)', border: '1px solid var(--danger)' }} role="alert">
-          <p className="font-medium text-[13px]" style={{ color: 'var(--danger)' }}>{error}</p>
+        <div className="border border-[var(--danger)] bg-black p-4 mb-8">
+          <p className="text-xs font-bold text-[var(--danger)] uppercase tracking-widest">! CRITICAL_ERROR: {error}</p>
         </div>
       )}
 
@@ -131,6 +129,15 @@ export const DashboardPage: React.FC<{ onLoginPrompt: () => void, onGoToHome: ()
                 {analytics?.average_score != null ? Number(analytics.average_score).toFixed(1) : '0.0'}
                 <span className="text-lg font-medium ml-1 text-[var(--text-muted)]">/100</span>
               </p>
+            </div>
+
+            <div className="hidden lg:block border border-[var(--border-subtle)] bg-black p-6 group hover:border-[var(--border-primary)] transition-colors relative overflow-hidden">
+               <div className="absolute bottom-0 left-0 w-full h-[1px] bg-[var(--border-primary)] opacity-0 group-hover:opacity-100 transition-opacity" />
+               <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">System_Status</span>
+               <div className="mt-4 flex items-center gap-2">
+                  <div className="w-2 h-2 bg-[var(--success)] animate-pulse" />
+                  <span className="text-xl font-bold text-[var(--success)]">OPTIMAL</span>
+               </div>
             </div>
           </div>
 
@@ -225,6 +232,12 @@ export const DashboardPage: React.FC<{ onLoginPrompt: () => void, onGoToHome: ()
           </div>
         </>
       )}
+      
+      {/* Footer System Info */}
+      <footer className="mt-20 pt-8 border-t border-[var(--border-subtle)] flex justify-between text-[9px] text-[var(--text-muted)] uppercase tracking-[0.4em]">
+         <span>System: Mainframe_Dashboard</span>
+         <span>Version: 1.0.4-LTS</span>
+      </footer>
     </div>
   );
 };

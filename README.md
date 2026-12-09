@@ -1,6 +1,6 @@
-# VoiceAI — AI Mock Interviewer
+# InterviewPilot
 
-An AI-powered mock interview platform with real-time voice interaction, instant feedback, and detailed scorecards.
+InterviewPilot helps Candidates prepare through voice-based Practice Interviews and feedback.
 
 ## Features
 
@@ -8,7 +8,7 @@ An AI-powered mock interview platform with real-time voice interaction, instant 
 - Mic check and audio setup flow
 - Real-time transcription and response
 - Post-interview scorecard with detailed feedback
-- Dark-themed, responsive UI
+- Responsive Practice/Progress workspace with system-aware light and dark themes
 
 ## Stack
 
@@ -37,6 +37,19 @@ cd frontend
 npm install
 npm run dev
 ```
+
+### Browser verification
+
+```bash
+cd frontend
+npm ci
+npm test -- --workers=2
+npm run build
+```
+
+The deterministic suite uses synthetic microphone input and intercepted HTTP/
+WebSocket services on isolated frontend port 3106. No credentials or running
+backend are needed. See [fixture contracts and test setup](frontend/tests/README.md).
 
 ### Docker
 
