@@ -116,6 +116,7 @@ async def interview_ws(websocket: WebSocket):
                     "relay_task": None,
                     "completed": False,
                     "disconnected_at": None,
+                    "audio_activity_started": False,
                     "writes": set(),
                     "start_time": time.time()
                 }
@@ -162,6 +163,14 @@ async def interview_ws(websocket: WebSocket):
 
                 if "bytes" in message:
                     try:
+                        if not session_data["audio_activity_started"]:
+                            await asyncio.wait_for(
+                                session_data["live_session"].send_realtime_input(
+                                    activity_start=types.ActivityStart()
+                                ),
+                                5,
+                            )
+                            session_data["audio_activity_started"] = True
                         await asyncio.wait_for(session_data["live_session"].send_realtime_input(
                             audio=types.Blob(data=message["bytes"], mime_type="audio/pcm;rate=16000")
                         ), 5)
@@ -182,7 +191,14 @@ async def interview_ws(websocket: WebSocket):
                         logger.info(f"Frontend sent 'client_turn_complete' for session: {session_id}")
                         session_data["last_turn_complete_time"] = time.time()
                         try:
-                            await asyncio.wait_for(session_data["live_session"].send_client_content(turn_complete=True), 5)
+                            if session_data["audio_activity_started"]:
+                                await asyncio.wait_for(
+                                    session_data["live_session"].send_realtime_input(
+                                        activity_end=types.ActivityEnd()
+                                    ),
+                                    5,
+                                )
+                                session_data["audio_activity_started"] = False
                         except Exception as e:
                             logger.error(f"Failed to send end_of_turn to Gemini: {e}")
                             raise
