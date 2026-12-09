@@ -117,6 +117,7 @@ async def interview_ws(websocket: WebSocket):
                     "completed": False,
                     "disconnected_at": None,
                     "audio_activity_started": False,
+                    "candidate_turn_opened": False,
                     "relay_ready": asyncio.Event(),
                     "writes": set(),
                     "start_time": time.time()
@@ -370,6 +371,21 @@ async def relay_gemini_to_browser(session_id: str):
                 if sc and getattr(sc, 'turn_complete', False):
                     if session_data.get("final_turn"):
                         session_data["final_turn"].set()
+                    # Open the first candidate turn as soon as the greeting
+                    # completes. This prevents a delayed browser audio chunk
+                    # from making "Finish answer" a no-op.
+                    if not session_data["candidate_turn_opened"] and not session_data["completed"]:
+                        try:
+                            await asyncio.wait_for(
+                                live_session.send_realtime_input(
+                                    activity_start=types.ActivityStart()
+                                ),
+                                5,
+                            )
+                            session_data["audio_activity_started"] = True
+                            session_data["candidate_turn_opened"] = True
+                        except Exception as e:
+                            logger.warning(f"Could not open candidate audio turn: {e}")
                     if websocket:
                         try:
                             await websocket.send_json({"type": "turn_complete"})
