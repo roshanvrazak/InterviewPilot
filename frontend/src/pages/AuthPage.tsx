@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { apiUrl } from '../api';
 
 interface AuthPageProps {
   onLoginSuccess: () => void;
@@ -40,7 +41,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess, onReturnToPr
     setSuccess('');
     setLoading(true);
     try {
-      const response = await fetch(`http://localhost:8000/api/auth/${isLogin ? 'login' : 'register'}`, {
+      const response = await fetch(apiUrl(`/api/auth/${isLogin ? 'login' : 'register'}`), {
         method: 'POST',
         signal: controller.signal,
         headers: { 'Content-Type': isLogin ? 'application/x-www-form-urlencoded' : 'application/json' },

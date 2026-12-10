@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { feedbackData, record } from './feedbackData';
+import { apiUrl } from '../api';
 import './ScorecardPage.css';
 
 interface ScorecardPageProps {
@@ -43,7 +44,7 @@ export const ScorecardPage: React.FC<ScorecardPageProps> = ({ scorecard, onResta
     setExportState('pending');
     let url: string | undefined;
     try {
-      const response = await fetch('http://localhost:8000/api/export-pdf', {
+      const response = await fetch(apiUrl('/api/export-pdf'), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scorecard: feedback }), signal: controller.signal,
       });

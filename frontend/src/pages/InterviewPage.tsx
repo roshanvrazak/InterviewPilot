@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { AudioLines } from 'lucide-react';
+import { interviewSocketUrl } from '../api';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { useAudioCapture } from '../hooks/useAudioCapture';
 import { useAudioPlayback } from '../hooks/useAudioPlayback';
@@ -105,7 +106,7 @@ export const InterviewPage: React.FC<InterviewPageProps> = ({ roleId, difficulty
     }
   }, [audioBlob, segments, receivedScorecard, onScorecard, hasReportedScorecard]);
 
-  const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/interview';
+  const wsUrl = interviewSocketUrl();
   const { connect, send, connected, disconnect } = useWebSocket(onAudio, onJson, () => {
     if (terminal.current) return true;
     if (status === 'ending') {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiUrl } from '../api';
 
 export interface PracticeHistory {
   id: string;
@@ -56,7 +57,7 @@ function parseAnalytics(value: unknown): ProgressAnalytics {
 
 async function fetchProgress<T>(path: string, token: string, signal: AbortSignal, parse: (value: unknown) => T): Promise<Resource<T>> {
   try {
-    const response = await fetch(`http://localhost:8000/api/dashboard/${path}`, {
+    const response = await fetch(apiUrl(`/api/dashboard/${path}`), {
       headers: { Authorization: `Bearer ${token}` }, signal,
     });
     if (response.status === 401) return { status: 'unauthorized' };

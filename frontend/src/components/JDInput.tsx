@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { apiUrl } from '../api';
 
 interface JDInputProps {
   value: string;
@@ -44,7 +45,7 @@ export const JDInput: React.FC<JDInputProps> = ({ value, status, onJDChange, onS
     const form = new FormData();
     form.append('file', file);
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api/parse-jd`, {
+      const response = await fetch(apiUrl('/api/parse-jd'), {
         method: 'POST', body: form, signal: controller.signal,
       });
       if (!response.ok) throw new Error('Upload failed');
