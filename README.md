@@ -10,6 +10,14 @@ InterviewPilot helps Candidates prepare through voice-based Practice Interviews 
 - Post-interview scorecard with detailed feedback
 - Responsive Practice/Progress workspace with system-aware light and dark themes
 
+## Hosted demo analytics
+
+The hosted demo at `voice.roshanvrazak.co.uk` uses self-hosted Umami for page
+visits under the **InterviewPilot** website in the Homelab team. The tracker is
+restricted to that hostname and excludes URL queries and fragments. It does not
+track interview answers, transcripts, microphone audio, or form inputs. Session
+replay is disabled. Local development does not send analytics.
+
 ## Stack
 
 - **Frontend:** React + Vite + Tailwind CSS
